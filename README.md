@@ -45,7 +45,7 @@ The editors are not AI made. This is how I make them and how I will keep making 
 | ![Shader Editor](docs/images/shadereditor.png) | ![Character Select Editor](docs/images/charselecteditor.png) |
 | Shader Editor | Character Select Editor |
 | ![Modchart Editor](docs/images/modcharteditor.png) | |
-| Modchart Editor | |
+| Modchart Editor (From brenocooler98, also AI-made Editor) | |
 
 ## Planned
 
