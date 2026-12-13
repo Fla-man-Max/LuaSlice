@@ -1,0 +1,9 @@
+-cp source
+-cp tools/tests
+-lib polymod
+-lib thx.semver
+-lib jsonpatch
+-lib jsonpath
+--macro addMetadata('@:build(funkin.util.macro.AssetMacro.buildPolymodPaths())', 'polymod.backends.PolymodAssetLibrary')
+-main LegacyAssetFileSystemTest
+--interp

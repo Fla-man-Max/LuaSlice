@@ -26,7 +26,6 @@ class SongNoteDataArrayTools
     if (input.length == 0) return -1;
     if (note.time < input[0].time || note.time > input[input.length - 1].time) return -1;
 
-    // Thank you Github Copilot for suggesting a binary search!
     var lowIndex:Int = 0;
     var highIndex:Int = input.length - 1;
 

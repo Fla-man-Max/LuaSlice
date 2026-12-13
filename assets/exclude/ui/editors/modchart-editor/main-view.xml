@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vbox width="100%" height="100%" style="spacing: 0px;">
+	<menubar id="menubar" width="100%" height="35">
+		<menu text="File">
+			<menu-item id="menuNew" text="Clear Modchart" />
+			<menu-item id="menuReload" text="Reload From Game Files" />
+			<menu-item id="menuOpen" text="Open..." shortcutText="Ctrl+O" />
+			<menu-separator />
+			<menu-item id="menuSave" text="Save" shortcutText="Ctrl+S" />
+			<menu-item id="menuSaveAs" text="Save As..." shortcutText="Ctrl+Shift+S" />
+			<menu-separator />
+			<menu-item id="menuExit" text="Exit" shortcutText="Esc" />
+		</menu>
+		<menu text="Edit">
+			<menu-item id="menuUndo" text="Undo" shortcutText="Ctrl+Z" />
+			<menu-item id="menuRedo" text="Redo" shortcutText="Ctrl+Y" />
+			<menu-separator />
+			<menu-item id="menuCopy" text="Copy" shortcutText="Ctrl+C" />
+			<menu-item id="menuPaste" text="Paste At Playhead" shortcutText="Ctrl+V" />
+			<menu-item id="menuSelectAll" text="Select All" shortcutText="Ctrl+A" />
+			<menu-item id="menuDelete" text="Delete Selected" shortcutText="Delete" style="color: indianred" />
+		</menu>
+		<menu text="View">
+			<menu-item id="menuToggle" text="Show / Hide Modchart" shortcutText="M" />
+		</menu>
+		<menu text="Help">
+			<menu-item id="menuHelp" text="Controls" />
+		</menu>
+	</menubar>
+	<hbox width="100%" height="100%" style="spacing: 0px;">
+	<!-- Keeps the panel on the right; the preview and the timeline show through. -->
+	<spacer width="100%" />
+	<scrollview width="320" height="100%" contentWidth="100%">
+		<vbox width="100%" style="padding: 6px;">
+			<frame text="Song" width="100%">
+				<grid columns="2" width="100%">
+					<label text="Song" verticalAlign="center" />
+					<dropdown id="songDrop" width="200" searchable="true" />
+					<label text="Variation" verticalAlign="center" />
+					<dropdown id="variationDrop" width="200" />
+					<label text="Difficulty" verticalAlign="center" />
+					<dropdown id="difficultyDrop" width="200" />
+					<label text="" />
+					<button id="loadButton" text="Load" width="200" />
+				</grid>
+			</frame>
+			<frame text="Playback" width="100%">
+				<vbox width="100%">
+					<hbox width="100%">
+						<button id="playButton" text="Play" width="90" />
+						<button id="restartButton" text="Restart" width="90" />
+						<dropdown id="snapDrop" width="90" />
+					</hbox>
+					<label id="positionLabel" text="Beat 0" />
+				</vbox>
+			</frame>
+			<frame id="eventFrame" text="New Event" width="100%">
+				<vbox width="100%">
+					<grid columns="2" width="100%">
+						<label text="Modifier" verticalAlign="center" />
+						<dropdown id="modDrop" width="200" />
+						<label text="Beat" verticalAlign="center" />
+						<number-stepper id="beatStepper" width="200" min="-8" max="100000" step="0.25" precision="4" />
+						<label text="Duration" verticalAlign="center" />
+						<number-stepper id="durationStepper" width="200" min="0" max="10000" step="0.25" precision="4" />
+						<label text="Value" verticalAlign="center" />
+						<number-stepper id="valueStepper" width="200" min="-100000" max="100000" step="0.1" precision="4" />
+						<label text="Ease" verticalAlign="center" />
+						<dropdown id="easeDrop" width="200" searchable="true" />
+						<label text="Strumline" verticalAlign="center" />
+						<dropdown id="strumlineDrop" width="200" />
+						<label text="Lane" verticalAlign="center" />
+						<dropdown id="laneDrop" width="200" />
+					</grid>
+					<hbox width="100%">
+						<button id="addButton" text="Add At Playhead" width="140" />
+						<button id="deleteButton" text="Delete" width="140" />
+					</hbox>
+					<label id="modHelp" text="" width="290" />
+				</vbox>
+			</frame>
+			<label id="status" text="" width="290" />
+		</vbox>
+	</scrollview>
+	</hbox>
+</vbox>

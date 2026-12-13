@@ -110,11 +110,6 @@ class Constants
   public static final ONE_CLICK_MAX_FILESIZE:Int = 2000 * 1024 * 1024;
 
   /**
-   * The largest hash size we will accept for a one-click install, in bytes.
-   */
-  public static final ONE_CLICK_MAX_HASH_SIZE:Int = 256 * 1024 * 1024;
-
-  /**
    * The User-Agent sent when resolving a one-click download.
    */
   public static final ONE_CLICK_USER_AGENT:String = 'FridayNightFunkin';
@@ -198,12 +193,12 @@ class Constants
   /**
    * Color for the preloader background
    */
-  public static final COLOR_PRELOADER_BG:FlxColor = 0xFF000000;
+  public static final COLOR_PRELOADER_BG:FlxColor = 0xFF050A1E;
 
   /**
    * Color for the preloader progress bar
    */
-  public static final COLOR_PRELOADER_BAR:FlxColor = 0xFFA4FF11;
+  public static final COLOR_PRELOADER_BAR:FlxColor = 0xFF3BA7FF;
 
   /**
    * Color for the preloader site lock background
@@ -513,6 +508,11 @@ class Constants
   public static final TITLE_ATTRACT_DELAY:Float = 37.5;
 
   /**
+   * How many beats it takes the game's countdown to tick down.
+   */
+  public static final COUNTDOWN_LENGTH_BEATS:Float = 5;
+
+  /**
    * HEALTH VALUES
    */
   // ==============================
@@ -682,6 +682,11 @@ class Constants
   public static final EXT_STAGE:String = 'fnfs';
 
   /**
+   * The file extension used when exporting character files.
+   */
+  public static final EXT_CHARACTER:String = 'fnfchar';
+
+  /**
    * The file extension used when loading audio files.
    */
   public static final EXT_SOUND = "ogg";
@@ -705,16 +710,10 @@ class Constants
    * OTHER
    */
   // ==============================
-  #if FEATURE_GHOST_TAPPING
-  // Hey there, Eric here.
-  // This feature is currently still in development. You can test it out by creating a special debug build!
-  // lime build windows -DFEATURE_GHOST_TAPPING
-
   /**
    * Duration, in seconds, after the player's section ends before the player can spam without penalty.
    */
   public static final GHOST_TAP_DELAY:Float = 3 / 8;
-  #end
 
   #if FEATURE_LOST_FOCUS_VOLUME
   /**

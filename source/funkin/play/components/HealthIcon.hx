@@ -186,6 +186,13 @@ class HealthIcon extends FunkinSprite
    * Use the provided CharacterHealthIconData to configure this health icon's appearance.
    * @param data The data to use to configure this health icon.
    */
+  override public function destroy():Void
+  {
+    bopTween?.cancel();
+    bopTween = null;
+    super.destroy();
+  }
+
   public function configure(data:Null<HealthIconData>):Void
   {
     if (data == null)
@@ -259,6 +266,8 @@ class HealthIcon extends FunkinSprite
 
   override public function updateHitbox():Void
   {
+    if (offset == null) return;
+
     super.updateHitbox();
     offset += iconOffset;
   }
@@ -291,6 +300,7 @@ class HealthIcon extends FunkinSprite
       }
       // Keep the icon centered vertically on the health bar.
       this.y = PlayState.instance.healthBar.y - (this.height / 2); // - (PlayState.instance.healthBar.height / 2)
+      if (PlayState.instance.hudStyle?.icons?.visible == false) this.visible = false;
     }
   }
 
@@ -301,6 +311,7 @@ class HealthIcon extends FunkinSprite
   public function onStepHit(curStep:Int):Void
   {
     // Make the icons bop.
+    if (autoUpdate && PlayState.instance?.hudStyle?.icons?.bop == false) return;
     if (bopEvery != 0 && curStep % bopEvery == 0 && shouldBop)
     {
       bopTween?.cancel();
@@ -422,6 +433,61 @@ class HealthIcon extends FunkinSprite
   static function iconExists(charId:String):Bool
   {
     return funkin.assets.Paths.image('gameplay/characters/$charId/icon-$charId', false).exists();
+  }
+
+  public static function dominantColor(icon:Null<HealthIcon>):Null<Array<Int>>
+  {
+    if (icon == null) return null;
+    final id:String = icon.characterId;
+    var image:Null<lime.graphics.Image> = null;
+    try
+    {
+      image = lime.utils.Assets.getImage(funkin.assets.Paths.image('gameplay/characters/$id/icon-$id', false).toString(), false);
+    }
+    catch (e) {}
+    if (image == null) return null;
+
+    final buckets:Map<Int, Array<Int>> = [];
+    final step:Int = Std.int(Math.max(1, Math.min(image.width, image.height) / 64));
+    var bestKey:Int = -1;
+    var bestCount:Int = 0;
+    var y:Int = 0;
+    while (y < image.height)
+    {
+      var x:Int = 0;
+      while (x < image.width)
+      {
+        final pixel:Int = image.getPixel32(x, y, lime.graphics.PixelFormat.ARGB32);
+        x += step;
+        if (((pixel >> 24) & 0xFF) < 200) continue;
+        final r:Int = (pixel >> 16) & 0xFF;
+        final g:Int = (pixel >> 8) & 0xFF;
+        final b:Int = pixel & 0xFF;
+        final high:Int = Std.int(Math.max(r, Math.max(g, b)));
+        final low:Int = Std.int(Math.min(r, Math.min(g, b)));
+        if (high < 50 || high - low < 40) continue;
+        final key:Int = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+        var bucket:Null<Array<Int>> = buckets.get(key);
+        if (bucket == null)
+        {
+          bucket = [0, 0, 0, 0];
+          buckets.set(key, bucket);
+        }
+        bucket[0]++;
+        bucket[1] += r;
+        bucket[2] += g;
+        bucket[3] += b;
+        if (bucket[0] > bestCount)
+        {
+          bestCount = bucket[0];
+          bestKey = key;
+        }
+      }
+      y += step;
+    }
+    final best:Null<Array<Int>> = buckets.get(bestKey);
+    if (best == null || best[0] == 0) return null;
+    return [Std.int(best[1] / best[0]), Std.int(best[2] / best[0]), Std.int(best[3] / best[0])];
   }
 
   static function isNewSpritesheet(charId:String):Bool

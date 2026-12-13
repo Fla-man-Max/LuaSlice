@@ -5,6 +5,8 @@ import flixel.util.FlxColor;
 import flixel.effects.FlxFlicker;
 import flixel.group.FlxGroup.FlxTypedGroup;
 import flixel.util.FlxSignal.FlxTypedSignal;
+import funkin.assets.Paths;
+import funkin.ui.quickpanel.QuickPanelState;
 import funkin.audio.FunkinSound;
 import funkin.util.TouchUtil;
 import funkin.util.SwipeUtil;
@@ -19,6 +21,7 @@ class MenuTypedList<T:MenuListItem> extends FlxTypedGroup<T>
   // Pause input variable
   public static var pauseInput:Bool = false;
 
+  public var blocksTouchSelection:Null<Void->Bool>;
   public var selectedIndex(default, null):Int = 0;
   public var selectedItem(get, never):T;
 
@@ -48,7 +51,6 @@ class MenuTypedList<T:MenuListItem> extends FlxTypedGroup<T>
   /** touchBuddy over here helps with the touch input! Because overlap for touch does not account for the graphic, only the hitbox.
    * And, `FlxG.pixelPerfectOverlap` uses two FlxSprites, so we can't use the `FlxTouch` object */
   public var touchBuddy:FlxSprite;
-  public var blocksTouchSelection:Null<Void->Bool>;
 
   // #end
 
@@ -107,11 +109,10 @@ class MenuTypedList<T:MenuListItem> extends FlxTypedGroup<T>
   {
     super.update(elapsed);
 
-    if (enabled == true && busy != true && pauseInput != true) updateControls();
+    if (enabled && !busy && !pauseInput) updateControls();
   }
 
-  @:nullSafety(Off)
-  function updateControls():Void
+  inline function updateControls():Void
   {
     var controls = PlayerSettings.player1.controls;
 
@@ -149,16 +150,15 @@ class MenuTypedList<T:MenuListItem> extends FlxTypedGroup<T>
       touchBuddy.setPosition(TouchUtil.touch.x, TouchUtil.touch.y);
     }
 
-    if (newIndex != selectedIndex)
-    {
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
-      selectItem(newIndex);
-    }
+    var touchedIndex:Int = -1;
+
     if ((TouchUtil.pressed || TouchUtil.justReleased) && (blocksTouchSelection == null || !blocksTouchSelection()))
     {
       for (i in 0...members.length)
       {
         final item = members[i];
+        if (item == null || !item.available) continue;
+
         final menuCamera = item.camera ?? FlxG.camera;
 
         final itemOverlaps:Bool = !_isMainMenuState && TouchUtil.overlaps(item, menuCamera);
@@ -166,75 +166,62 @@ class MenuTypedList<T:MenuListItem> extends FlxTypedGroup<T>
 
         final isTouchingItem:Bool = itemOverlaps || itemPixelOverlap;
 
-        final activateItem:Bool = _isMainMenuState ? TouchUtil.justPressed : TouchUtil.justReleased && !(SwipeUtil.justSwipedAny ?? false);
-        if (item.available && isTouchingItem && activateItem)
+        if (isTouchingItem && (_isMainMenuState ? TouchUtil.justPressed : TouchUtil.justReleased && !(SwipeUtil.justSwipedAny ?? false)))
         {
-          var prevIndex:Int = selectedIndex;
-
-          if (!_isMainMenuState)
-          {
-            if (selectedIndex != i)
-            {
-              FunkinSound.playOnce(Paths.sound('scrollMenu'), 0.4);
-              selectItem(i);
-            }
-            newIndex = i;
-          }
-          else
-          {
-            FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
-            selectItem(i);
-          }
-
-          if (_isMainMenuState)
-          {
-            if (prevIndex == i)
-            {
-              FlxTween.cancelTweensOf(item);
-              item.scale.set(1.1, 1.1);
-              FlxTween.tween(item.scale, {
-                x: 1,
-                y: 1
-              }, 0.3, {
-                ease: FlxEase.backOut
-              });
-
-              HapticUtil.vibrate(0, 0.05, 1);
-              accept();
-            }
-            else
-            {
-              FlxTween.cancelTweensOf(item);
-              item.scale.set(0.94, 0.94);
-              FlxTween.tween(item.scale, {
-                x: 1,
-                y: 1
-              }, 0.3, {
-                ease: FlxEase.backOut
-              });
-
-              HapticUtil.vibrate(0, 0.01, 0.5);
-            }
-          }
-          else
-          {
-            accept();
-          }
-
+          touchedIndex = i;
           break;
         }
       }
     }
 
-    if (newIndex != selectedIndex && !_isMainMenuState)
+    if (touchedIndex != -1)
     {
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+      final prevIndex:Int = selectedIndex;
+      selectItem(touchedIndex);
+
+      if (_isMainMenuState)
+      {
+        final item = members[selectedIndex];
+        if (item != null)
+        {
+          FlxTween.cancelTweensOf(item);
+          if (prevIndex == touchedIndex)
+          {
+            item.scale.set(1.1, 1.1);
+            FlxTween.tween(item.scale, {
+              x: 1,
+              y: 1
+            }, 0.3, {
+              ease: FlxEase.backOut
+            });
+            HapticUtil.vibrate(0, 0.05, 1);
+            accept();
+          }
+          else
+          {
+            item.scale.set(0.94, 0.94);
+            FlxTween.tween(item.scale, {
+              x: 1,
+              y: 1
+            }, 0.3, {
+              ease: FlxEase.backOut
+            });
+            HapticUtil.vibrate(0, 0.01, 0.5);
+          }
+        }
+      }
+      else if (!_isMainMenuState)
+      {
+        accept();
+      }
+    }
+    else if (newIndex != selectedIndex)
+    {
       selectItem(newIndex);
     }
     #else
     if (newIndex != selectedIndex)
     {
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
       selectItem(newIndex);
     }
     #end
@@ -300,10 +287,12 @@ class MenuTypedList<T:MenuListItem> extends FlxTypedGroup<T>
 
   public function accept():Void
   {
-    if (selectedIndex < 0 || selectedIndex >= members.length) return;
     var menuItem:T = members[selectedIndex];
+    #if FEATURE_DEBUG_MENU
+    if (QuickPanelState.instance != null) QuickPanelState.instance.allowOpen = false;
+    #end
 
-    if (menuItem == null || !menuItem.available) return;
+    if (!menuItem.available) return;
 
     onAcceptPress.dispatch(menuItem);
 
@@ -311,7 +300,7 @@ class MenuTypedList<T:MenuListItem> extends FlxTypedGroup<T>
     else
     {
       busy = true;
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu'));
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/confirm-menu'));
       FlxFlicker.flicker(menuItem, 1, 0.06, true, false, function(_)
       {
         busy = false;
@@ -322,8 +311,7 @@ class MenuTypedList<T:MenuListItem> extends FlxTypedGroup<T>
 
   public function cancelAccept():Void
   {
-    if (selectedIndex >= 0 && selectedIndex < members.length && members[selectedIndex] != null)
-      FlxFlicker.stopFlickering(members[selectedIndex]);
+    FlxFlicker.stopFlickering(members[selectedIndex]);
     busy = false;
   }
 
@@ -333,23 +321,33 @@ class MenuTypedList<T:MenuListItem> extends FlxTypedGroup<T>
    */
   public function selectItem(index:Int):Void
   {
-    if (members.length == 0) return;
-    index = Std.int(Math.max(0, Math.min(members.length - 1, index)));
-    final direction:Int = index < selectedIndex ? -1 : 1;
-    var attempts:Int = 0;
-    while (members[index] == null || !members[index].available)
+    if (members == null || members.length == 0) return;
+
+    final len:Int = members.length;
+    var target:Int = ((index % len) + len) % len;
+
+    final wrappedForward:Bool = (selectedIndex == len - 1 && target == 0);
+    final wrappedBackward:Bool = (selectedIndex == 0 && target == len - 1);
+    final step:Int = (target > selectedIndex && !wrappedBackward) || wrappedForward ? 1 : -1;
+
+    var checked:Int = 0;
+    while (checked < len && (members[target] == null || !members[target].available))
     {
-      if (++attempts >= members.length) return;
-      index = (index + direction + members.length) % members.length;
+      target = ((target + step) % len + len) % len;
+      checked++;
     }
 
-    if (selectedIndex >= 0 && selectedIndex < members.length && members[selectedIndex] != null)
-      members[selectedIndex].idle();
+    if (members[target] == null || !members[target].available) return;
+    if (target == selectedIndex) return;
 
-    selectedIndex = index;
+    if (members[selectedIndex] != null) members[selectedIndex].idle();
+    selectedIndex = target;
 
-    var selectedMenuItem:T = members[selectedIndex];
+    final selectedMenuItem:T = members[selectedIndex];
     selectedMenuItem.select();
+    FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {
+      volume: 0.4
+    });
     onChange.dispatch(selectedMenuItem);
   }
 
@@ -365,8 +363,8 @@ class MenuTypedList<T:MenuListItem> extends FlxTypedGroup<T>
 
   override function destroy():Void
   {
-    touchBuddy.destroy();
     super.destroy();
+    touchBuddy.destroy();
     byName.clear();
     onChange.removeAll();
     onAcceptPress.removeAll();

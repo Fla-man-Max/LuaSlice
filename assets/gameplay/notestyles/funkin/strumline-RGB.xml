@@ -1,0 +1,14 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="strumline-RGB.png">
+	<!-- Created with Adobe Animate version 22.0.8.217 -->
+	<!-- http://www.adobe.com/products/animate.html -->
+	<SubTexture name="Press static0000" x="482" y="2" width="144" height="141" frameX="-47" frameY="-47" frameWidth="238" frameHeight="235"/>
+	<SubTexture name="Press static0001" x="482" y="2" width="144" height="141" frameX="-47" frameY="-47" frameWidth="238" frameHeight="235"/>
+	<SubTexture name="Press static0002" x="379" y="239" width="153" height="150" frameX="-42" frameY="-42" frameWidth="238" frameHeight="235"/>
+	<SubTexture name="Press static0003" x="379" y="239" width="153" height="150" frameX="-42" frameY="-42" frameWidth="238" frameHeight="235"/>
+	<SubTexture name="arrow static0000" x="220" y="239" width="157" height="154" frameX="-40" frameY="-40" frameWidth="238" frameHeight="235"/>
+	<SubTexture name="confirm note press0000" x="2" y="2" width="238" height="235"/>
+	<SubTexture name="confirm note press0001" x="242" y="2" width="238" height="235"/>
+	<SubTexture name="confirm note press0002" x="2" y="239" width="216" height="212" frameX="-10" frameY="-11" frameWidth="238" frameHeight="235"/>
+	<SubTexture name="confirm note press0003" x="2" y="239" width="216" height="212" frameX="-10" frameY="-11" frameWidth="238" frameHeight="235"/>
+</TextureAtlas>

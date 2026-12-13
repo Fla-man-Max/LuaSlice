@@ -40,7 +40,7 @@ class StageEditorStageToolbox extends StageEditorDefaultToolbox
       "libvlc"
     ];
 
-    refresh();
+    refreshToolbox();
 
     this.onDialogClosed = onClose;
   }
@@ -50,7 +50,7 @@ class StageEditorStageToolbox extends StageEditorDefaultToolbox
     stageEditorState.menubarItemWindowStage.selected = false;
   }
 
-  override public function refresh()
+  override public function refreshToolbox()
   {
     stageNameText.text = stageEditorState.stageName;
     stageZoomStepper.pos = stageEditorState.stageZoom;

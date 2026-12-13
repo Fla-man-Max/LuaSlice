@@ -83,6 +83,7 @@ class CreditsState extends MusicBeatState
 
   override public function create():Void
   {
+    smoothTransition = true;
     super.create();
 
     #if ios
@@ -115,11 +116,11 @@ class CreditsState extends MusicBeatState
     add(creditsGroup);
 
     // Music
-    FunkinSound.playMusic('ui/freeplay/freeplay-random/freeplay-random', {
-      startingVolume: 0.0,
+    FunkinSound.playMusicTrack(Paths.music('ui/freeplay/freeplay-random'), {
+      volume: 0.0,
       overrideExisting: true,
-      restartTrack: true,
-      loop: true
+      forceRestart: true,
+      looped: true
     });
     FlxG.sound.music.fadeIn(6, 0, 0.8);
 
@@ -284,9 +285,9 @@ class CreditsState extends MusicBeatState
     FlxG.keys.enabled = false;
     Transition.switchState(() -> new MainMenuState(), {
       assetQuery: MainMenuState.queryAssets,
-      transition: BlackScreen(None, None)
+      transition: BlackScreen(Fade(North), Fade(South))
     });
-    FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu').toFlxSoundAsset());
+    FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/cancel-menu'));
   }
 
   override public function destroy():Void
@@ -300,7 +301,7 @@ class CreditsState extends MusicBeatState
 
     switch (type)
     {
-      case SOUND:
+      case MUSIC:
         results.pushUnique(Paths.music('ui/freeplay/freeplay-random').audio());
 
       case JSON:

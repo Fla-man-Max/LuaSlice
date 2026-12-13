@@ -57,7 +57,7 @@ class ModPhotosensitivityWarningState extends FlxState
       'This mod contains flashing lights, rapidly changing colors, or intense visual effects that may affect people with photosensitivity or certain medical conditions.',
       Math.round(26 * scale));
     addText(margin, FlxG.height * 0.46, width,
-      'Disabling Flashing Lights reduces supported effects, but does not remove every photosensitivity risk. You can change this later in Options > Performance.\n\nFlashing Lights: '
+      'Disabling Flashing Lights reduces supported effects, but does not remove every photosensitivity risk. You can change this later in Options > Visuals.\n\nFlashing Lights: '
       + (Preferences.flashingLights ? 'Enabled' : 'Disabled'), Math.round(20 * scale));
 
     var buttonWidth = Math.min(width, 760 * scale);

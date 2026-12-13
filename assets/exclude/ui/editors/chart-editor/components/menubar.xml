@@ -83,6 +83,8 @@
       <menu-item id="menuBarItemNoteSnapDecrease" text="Decrease Note Snap Precision" shortcutText="Left Arrow" />
       <menu-item id="menuBarItemNoteSnapIncrease" text="Increase Note Snap Precision" shortcutText="Right Arrow" />
     </menu>
+    <menu-separator />
+    <menu-item id="menubarItemAcceptAllComments" text="Accept all Comments" tooltip="Accept all suggested changes in this difficulty." disabled="true" />
   </menu>
   <menu text="View">
     <menu-item id="menubarItemCommandPalette" text="Open Command Palette" shortcutText="Ctrl+P" />
@@ -99,6 +101,7 @@
       <menu-option-box id="menubarItemWaveformPosOverlay" text="Overlay" group="menubarItemWaveformPosGroup" />
     </menu>
     <menu-checkbox width="100%" id="menubarItemViewDifficultyHeatmap" text="Difficulty Heatmap" tooltip="Show what the calculator thinks is hard." />
+    <menu-checkbox width="100%" id="menubarItemViewPreviewReflections" text="Preview Reflections" tooltip="Show a reflection under the character in transparent preview windows." />
     <menu-checkbox width="100%" id="menubarItemViewPlayerView" text="Player View" tooltip="Shade the part of the chart the player sees on screen at the playhead." />
     <menu-separator />
     <menu-item id="menubarItemDifficultyUp" text="Increase Difficulty" tooltip="Manage Difficulties with the Difficulty Toolbox" shortcutText="Ctrl+Left" />
@@ -127,8 +130,8 @@
   </menu>
   <menu text="Window">
     <vbox width="100%">
-    <menu-checkbox width="100%" id="menubarItemToggleToolboxDifficulty" text="Difficulty" />
     <menu-checkbox width="100%" id="menubarItemToggleToolboxMetadata" text="Metadata" />
+    <menu-checkbox width="100%" id="menubarItemToggleToolboxDifficulty" text="Difficulty" />
     <menu-checkbox width="100%" id="menubarItemToggleToolboxTiming" text="Timing" />
     <menu-checkbox width="100%" id="menubarItemToggleToolboxOffsets" text="Offsets" />
     <menu-checkbox width="100%" id="menubarItemToggleToolboxFreeplay" text="Freeplay Preview" />

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vbox width="100%" height="100%">
+	<menubar id="menubar" width="100%">
+		<menu text="File" id="menuFile">
+			<menu-item id="menuSave" text="Save As..." shortcutText="Ctrl+S" />
+			<menu-item id="menuReload" text="Reload From Game" />
+			<menu-separator />
+			<menu-item id="menuExit" text="Exit" />
+		</menu>
+		<menu text="Edit" id="menuEdit">
+			<menu-item id="menuReset" text="Reset Both Offsets" />
+		</menu>
+	</menubar>
+	<hbox width="100%" height="100%">
+		<frame text="Character" width="260" height="100%">
+			<scrollview width="100%" height="100%" contentWidth="100%">
+				<vbox width="100%" style="spacing:6px;">
+					<label text="Playable Character" />
+					<dropdown id="charPicker" width="100%" searchable="true" />
+					<label text="Preview Animation" />
+					<dropdown id="animPicker" width="100%" />
+					<button id="playAnim" text="Play" width="100%" />
+					<label text="Show" />
+					<checkbox id="showBg" text="Background" selected="true" />
+					<checkbox id="showFg" text="Foreground" selected="true" />
+				</vbox>
+			</scrollview>
+		</frame>
+		<box id="previewArea" width="100%" height="100%" />
+		<frame text="Offsets" width="300" height="100%">
+			<scrollview width="100%" height="100%" contentWidth="100%">
+				<grid columns="2" width="100%">
+					<label text="Player X" verticalAlign="center" />
+					<number-stepper id="playerX" width="100%" pos="0" min="-3000" max="3000" step="1" precision="0" />
+					<label text="Player Y" verticalAlign="center" />
+					<number-stepper id="playerY" width="100%" pos="0" min="-3000" max="3000" step="1" precision="0" />
+					<label text="Girlfriend X" verticalAlign="center" />
+					<number-stepper id="gfX" width="100%" pos="0" min="-3000" max="3000" step="1" precision="0" />
+					<label text="Girlfriend Y" verticalAlign="center" />
+					<number-stepper id="gfY" width="100%" pos="0" min="-3000" max="3000" step="1" precision="0" />
+				</grid>
+			</scrollview>
+		</frame>
+	</hbox>
+	<box id="bottomBar" width="100%" height="40" styleName="bottomBar" verticalAlign="bottom">
+		<style>
+			.bottomBar {
+				background-color: $solid-background-color;
+				padding: 8px;
+			}
+		</style>
+		<label id="status" text="" verticalAlign="center" />
+	</box>
+</vbox>

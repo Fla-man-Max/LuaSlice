@@ -39,6 +39,9 @@ class StageData implements ISerializable
   @:default(1.0) @:optional
   public var cameraZoom:Null<Float>;
 
+  @:default(1.0) @:optional
+  public var cameraSpeed:Null<Float>;
+
   /**
    * @deprecated This value is no longer used but actually annotating it with @:deprecated
    *  throws a warning in the Serializer I can't suppress
@@ -86,12 +89,34 @@ class StageData implements ISerializable
   {
     // Update generatedBy and version before writing.
     updateVersionToLatest();
+    fillNullArrayDefaults();
 
     var writer = new json2object.JsonWriter<StageData>(params ?? {
       ignoreNullOptionals: true,
       ignoreDefaults: true
     });
     return writer.write(this, pretty ? ' ' : null);
+  }
+
+  function fillNullArrayDefaults():Void
+  {
+    for (prop in props)
+    {
+      if (prop.scroll == null) prop.scroll = [1, 1];
+      if (prop.animations == null) prop.animations = [];
+      for (anim in prop.animations)
+      {
+        if (anim.offsets == null) anim.offsets = [0, 0];
+        if (anim.frameIndices == null) anim.frameIndices = [];
+      }
+    }
+
+    for (character in [characters?.bf, characters?.dad, characters?.gf])
+    {
+      if (character == null) continue;
+      if (character.position == null) character.position = [0, 0];
+      if (character.scroll == null) character.scroll = [1, 1];
+    }
   }
 
   /**
@@ -285,6 +310,12 @@ typedef TextureAtlasData =
    */
   @:optional
   var filterQuality:Int;
+
+  /**
+   * If true, the texture atlas will use a new slot in the cache.
+   */
+  @:optional
+  var uniqueInCache:Bool;
 
   /**
    * Whether to apply the stage matrix, if it was exported from a symbol instance.

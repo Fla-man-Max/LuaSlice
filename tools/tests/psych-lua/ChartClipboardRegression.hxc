@@ -1,15 +1,19 @@
 import funkin.modding.module.Module;
 import funkin.ui.debug.charting.ChartEditorState;
-import funkin.ui.debug.charting.commands.CutItemsCommand;
-import funkin.ui.debug.charting.commands.PasteItemsCommand;
+import funkin.ui.debug.charting.commands.items.CutItemsCommand;
+import funkin.ui.debug.charting.commands.items.PasteItemsCommand;
+import funkin.ui.debug.charting.handlers.editor.ChartEditorPreferencesHandler;
 import funkin.data.song.SongData.SongNoteData;
 import funkin.data.song.SongData.SongEventData;
 import funkin.data.song.SongDataUtils;
 import funkin.util.ClipboardUtil;
 import funkin.save.Save;
+import funkin.Conductor;
+import funkin.data.song.SongData.SongTimeChange;
 import funkin.ui.debug.charting.dialogs.ChartEditorTouchContextMenu;
 import haxe.ui.actions.ActionManager;
 import haxe.ui.events.ActionEvent;
+import haxe.ui.actions.ActionType;
 import Reflect;
 
 class ChartClipboardRegression extends Module
@@ -25,12 +29,14 @@ class ChartClipboardRegression extends Module
     try
     {
     var editor = cast(FlxG.state, ChartEditorState);
+    Conductor.instance.mapTimeChanges([new SongTimeChange(0, 120)]);
     ClipboardUtil.setClipboard('{}');
     if (SongDataUtils.readItemsFromClipboard().valid) throw 'Empty chart clipboard was accepted';
     var note = new SongNoteData(1000, 0, 0, '', []);
     var songEvent = new SongEventData(1300, 'FocusCamera', {char: 0});
     editor.currentSongChartNoteData = [note];
     editor.currentSongChartEventData = [songEvent];
+    var historyBefore = editor.undoHistory.length;
     editor.performCommand(new CutItemsCommand([note], [songEvent]));
     var copied = SongDataUtils.readItemsFromClipboard();
     if (!copied.valid || copied.notes.length != 1 || copied.events.length != 1) throw 'Cut did not copy notes and events';
@@ -43,12 +49,18 @@ class ChartClipboardRegression extends Module
       throw 'Pasting mixed chart items changed timing';
     editor.undoLastCommand();
     if (editor.currentSongChartNoteData.length != 0 || editor.currentSongChartEventData.length != 0) throw 'Paste undo failed';
+    if (editor.undoHistory.length != historyBefore + 1) throw 'Undo paste added a selection command to undo history';
     editor.undoLastCommand();
     if (editor.currentSongChartNoteData[0] != note || editor.currentSongChartEventData[0] != songEvent) throw 'Cut undo failed';
+    editor.redoLastCommand();
+    editor.redoLastCommand();
+    if (editor.currentSongChartNoteData.length != 1 || editor.currentSongChartEventData.length != 1
+      || editor.currentSongChartNoteData[0].time != 2000 || editor.currentSongChartEventData[0].time != 2300)
+      throw 'Cut and paste redo did not restore chart data';
     var oldDuration = Save.instance.chartEditorLongPressDuration.value;
     Save.instance.chartEditorLongPressDuration.value = 1.8;
-    editor.loadPreferences();
-    editor.writePreferences();
+    ChartEditorPreferencesHandler.loadPreferences(editor);
+    ChartEditorPreferencesHandler.writePreferences(editor, false);
     if (Save.instance.chartEditorLongPressDuration.value != 1.8) throw 'Long press preference was overwritten';
     Save.instance.chartEditorLongPressDuration.value = oldDuration;
     Save.system.flush();
@@ -62,6 +74,14 @@ class ChartClipboardRegression extends Module
     var remainingList = manager._events._map.get(ActionEvent.ACTION_START);
     var remainingActions = remainingList == null ? 0 : remainingList.length;
     if (remainingActions != previousActions) throw 'Closing touch menus retained global input handlers';
+    var backMenu = new ChartEditorTouchContextMenu(editor, 'Back action regression', []);
+    backMenu.showDialog(false);
+    var openList = manager._events._map.get(ActionEvent.ACTION_START);
+    if (openList == null || openList.length != previousActions + 1) throw 'Visible touch menu did not own a back handler';
+    manager.dispatch(new ActionEvent(ActionEvent.ACTION_START, ActionType.BACK));
+    var closedList = manager._events._map.get(ActionEvent.ACTION_START);
+    var closedActions = closedList == null ? 0 : closedList.length;
+    if (closedActions != previousActions || editor.isHaxeUIDialogOpen) throw 'Back did not release touch menu input ownership';
     trace('CHART_CLIPBOARD_REGRESSION_OK');
     }
     catch (error:Dynamic)

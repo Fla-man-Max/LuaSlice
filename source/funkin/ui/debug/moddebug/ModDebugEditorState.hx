@@ -567,6 +567,7 @@ class ModDebugEditorState extends FlxState
 
   override public function destroy():Void
   {
+    if (world != null) world.bgColor = 0xFF000000;
     preview?.dispose();
     if (session != null)
     {

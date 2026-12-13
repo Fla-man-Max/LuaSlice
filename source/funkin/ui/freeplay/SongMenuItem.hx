@@ -825,7 +825,7 @@ class SongMenuItem extends FlxSpriteGroup
 
   public function intendedY(index:Float):Float
   {
-    return (index * ((capsule.height * realScaled) + 10)) + 120;
+    return (index * ((capsule.height * realScaled) + 10)) + (curSelected == 0 ? 235 : 120);
   }
 
   function set_selected(value:Bool):Bool

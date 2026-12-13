@@ -11,6 +11,8 @@ import haxe.ui.components.TextField;
 import haxe.ui.containers.VBox;
 import haxe.ui.core.Component;
 import funkin.ui.haxeui.components.editors.timeline.TimelineUtil;
+import haxe.ui.constants.Priority;
+import haxe.ui.events.FocusEvent;
 import haxe.ui.events.UIEvent;
 
 /**
@@ -54,7 +56,7 @@ abstract class BaseEventContainer extends VBox implements EditorContainer
 
   function takeSnapshot():Array<Dynamic>
   {
-    return [for (event in editedEvents) Reflect.copy(event.valueAsStruct())];
+    return[for (event in editedEvents) Reflect.copy(event.valueAsStruct())];
   }
 
   /**
@@ -82,11 +84,24 @@ abstract class BaseEventContainer extends VBox implements EditorContainer
     return false;
   }
 
+  public static var editorFrame:Int = 0;
+
+  var reloadFrame:Int = -100;
+
+  static inline var SETTLE_FRAMES:Int = 3;
+
+  function settling():Bool
+  {
+    return editorFrame - reloadFrame < SETTLE_FRAMES;
+  }
+
   /**
    * Points the panel at the current selection again, without rebuilding it.
    */
   public function reload():Void
   {
+    reloadFrame = editorFrame;
+    if (hasFocusWithin(this)) haxe.ui.focus.FocusManager.instance.focus = null;
     lastSnapshot = takeSnapshot();
     var previousPlaceholders:Array<Component> = placeholdersShown;
     placeholdersShown = [];
@@ -174,10 +189,10 @@ abstract class BaseEventContainer extends VBox implements EditorContainer
       if (Std.isOfType(component, NumberStepper))
       {
         var stepper:NumberStepper = cast component;
-        quietly(stepper, () -> {});
+        quietly(stepper, () -> {
+        });
         var inner:Null<TextField> = stepper.findComponent('value', TextField);
         if (inner != null) quietly(inner, () -> inner.text = MIXED_TEXT);
-        loadedNumbers.set(stepper, Math.NaN);
       }
       else if (Std.isOfType(component, DropDown))
       {
@@ -194,6 +209,7 @@ abstract class BaseEventContainer extends VBox implements EditorContainer
           checkbox.selected = false;
           checkbox.text = '${checkboxLabels.get(checkbox)} $MIXED_TEXT';
         });
+        loadedBools.set(checkbox, false);
       }
       else if (Std.isOfType(component, TextField))
       {
@@ -318,6 +334,11 @@ abstract class BaseEventContainer extends VBox implements EditorContainer
   override public function destroy():Void
   {
     super.destroy();
+    FlxG.stage.removeEventListener(openfl.events.KeyboardEvent.KEY_DOWN, onFormulaKey);
+    listeningForEnter = false;
+    formulaFields = [];
+    formulaSteppers = [];
+    typedFields = [];
     final preview:Null<EaseGraphPreview> = getEasePreview();
     if (preview != null) preview.cleanup();
   }
@@ -352,6 +373,11 @@ abstract class BaseEventContainer extends VBox implements EditorContainer
   var loadingNumber:Bool = false;
 
   /**
+   * Number fields typed in since they were last loaded.
+   */
+  var typedFields:Array<Component> = [];
+
+  /**
    * Fills a number field without the change counting as an edit.
    */
   function loadNumber(field:Component, value:Float):Void
@@ -360,6 +386,7 @@ abstract class BaseEventContainer extends VBox implements EditorContainer
     field.value = value;
     loadingNumber = false;
     loadedNumbers.set(field, field.value);
+    typedFields.remove(field);
   }
 
   /**
@@ -367,10 +394,114 @@ abstract class BaseEventContainer extends VBox implements EditorContainer
    */
   function isUserNumberChange(field:Component, value:Float):Bool
   {
-    if (loadingNumber) return false;
-    if (loadedNumbers.exists(field) && loadedNumbers.get(field) == value) return false;
+    if (loadingNumber || settling()) return false;
+    var typedOverMixed:Bool = mixedFields.contains(field) && hasFocusWithin(field) && typedFields.contains(field);
+    if (loadedNumbers.exists(field) && loadedNumbers.get(field) == value && !typedOverMixed) return false;
     loadedNumbers.set(field, value);
     return true;
+  }
+
+  /**
+   * What each checkbox was last set to, by loading or by the user.
+   */
+  var loadedBools:Map<Component, Bool> = new Map();
+
+  /**
+   * Whether a checkbox change came from the user, and not from a late change event of loading it.
+   */
+  function isUserBoolChange(field:Component, value:Bool):Bool
+  {
+    if (settling()) return false;
+    if (loadedBools.exists(field) && loadedBools.get(field) == value) return false;
+    loadedBools.set(field, value);
+    return true;
+  }
+
+  /**
+   * Change events this soon after loading a field come from the loading itself, HaxeUI can send them a frame late.
+   */
+  static inline var LOAD_SETTLE_MS:Float = 150;
+
+  var easeLoadTicks:Float = -1;
+
+  /**
+   * What each dropdown was last set to, by loading or by the user.
+   */
+  var loadedChoices:Map<Component, Dynamic> = new Map();
+
+  var choiceLoadTicks:Float = -1;
+
+  /**
+   * Remembers what a dropdown was loaded with. Call right after selecting the loaded value.
+   */
+  function rememberChoice(field:Component, value:Dynamic):Void
+  {
+    loadedChoices.set(field, value);
+    choiceLoadTicks = FlxG.game.ticks;
+  }
+
+  /**
+   * Whether a dropdown change came from the user.
+   */
+  function isUserChoiceChange(field:Component, value:Dynamic):Bool
+  {
+    if (settling()) return false;
+    if (loadedChoices.exists(field) && loadedChoices.get(field) == value && FlxG.game.ticks - choiceLoadTicks < LOAD_SETTLE_MS) return false;
+    loadedChoices.set(field, value);
+    return true;
+  }
+
+  var loadedEase:Dynamic = null;
+  var loadedEaseDir:Dynamic = null;
+
+  /**
+   * Remembers the primary event's ease, call after pointing the ease picker at it.
+   */
+  function rememberEase():Void
+  {
+    easeLoadTicks = FlxG.game.ticks;
+    loadedEase = primaryEvent?.getDynamic('ease');
+    loadedEaseDir = primaryEvent?.getDynamic('easeDir');
+  }
+
+  /**
+   * The ease picker only edits the primary event, this passes the parts that changed on to the rest.
+   */
+  function onEasePreviewChange():Void
+  {
+    var primary:Null<SongEventData> = primaryEvent;
+    if (primary == null) return;
+
+    if (FlxG.game.ticks - easeLoadTicks < LOAD_SETTLE_MS)
+    {
+      TimelineUtil.setEventField(primary, 'ease', loadedEase);
+      TimelineUtil.setEventField(primary, 'easeDir', loadedEaseDir);
+      return;
+    }
+
+    var ease:Dynamic = primary.getDynamic('ease');
+    var easeDir:Dynamic = primary.getDynamic('easeDir');
+    if (ease != loadedEase) copyFromPrimary('ease');
+    if (easeDir != loadedEaseDir) copyFromPrimary('easeDir');
+    loadedEase = ease;
+    loadedEaseDir = easeDir;
+
+    updateCameraPreview();
+    updateBlockVisuals();
+  }
+
+  /**
+   * Whether the focused HaxeUI component is this one or inside it.
+   */
+  static function hasFocusWithin(field:Component):Bool
+  {
+    var focused:Null<Component> = cast haxe.ui.focus.FocusManager.instance.focus;
+    while (focused != null)
+    {
+      if (focused == field) return true;
+      focused = focused.parentComponent;
+    }
+    return false;
   }
 
   /**
@@ -380,6 +511,7 @@ abstract class BaseEventContainer extends VBox implements EditorContainer
    */
   function bindFloatField(stepper:NumberStepper, fieldName:String):Void
   {
+    bindFormula(stepper, fieldName);
     stepper.registerEvent(UIEvent.CHANGE, function(_:UIEvent):Void
     {
       if (primaryEvent == null || stepper.disabled) return;
@@ -388,6 +520,113 @@ abstract class BaseEventContainer extends VBox implements EditorContainer
       updateCameraPreview();
       if (fieldAffectsBlockVisuals(fieldName)) updateBlockVisuals();
     });
+  }
+
+  var formulaStart:Map<Component, String> = new Map();
+
+  /**
+   * Math for a number field.
+   */
+  function bindFormula(stepper:NumberStepper, fieldName:String, isInt:Bool = false):Void
+  {
+    var inner:Null<TextField> = stepper.findComponent('value', TextField);
+    if (inner == null) return;
+    inner.restrictChars = '0-9\\-\\.\\,\\+\\*/\\x5E\\(\\) ';
+    inner.registerEvent(UIEvent.CHANGE, function(event:UIEvent):Void
+    {
+      // Don't let the stepper read half-typed math as a number.
+      if (NumberFormula.isFormula(inner.text)) event.cancel();
+      else
+        formulaStart.set(stepper, inner.text);
+      showFormula(inner);
+    }, Priority.HIGHEST);
+    stepper.registerEvent(FocusEvent.FOCUS_IN, function(_:FocusEvent):Void
+    {
+      formulaStart.set(stepper, inner.text);
+    });
+    stepper.registerEvent(FocusEvent.FOCUS_OUT, function(_:FocusEvent):Void
+    {
+      applyFormula(stepper, inner, fieldName, isInt);
+    });
+    // The stepper holds the focus and not its text field, so the text field never sends SUBMIT.
+    if (!listeningForEnter)
+    {
+      FlxG.stage.addEventListener(openfl.events.KeyboardEvent.KEY_DOWN, onFormulaKey);
+      listeningForEnter = true;
+    }
+    formulaFields.push(() -> if (hasFocusWithin(stepper)) applyFormula(stepper, inner, fieldName, isInt));
+    formulaSteppers.push(stepper);
+  }
+
+  /**
+   * Applies the math in whichever number field has the focus, one per bound field.
+   */
+  var formulaFields:Array<Void->Void> = [];
+
+  var formulaSteppers:Array<Component> = [];
+  var listeningForEnter:Bool = false;
+
+  function onFormulaKey(event:openfl.events.KeyboardEvent):Void
+  {
+    if (event.keyCode != openfl.ui.Keyboard.ENTER && event.keyCode != openfl.ui.Keyboard.NUMPAD_ENTER)
+    {
+      for (stepper in formulaSteppers)
+      {
+        if (hasFocusWithin(stepper) && !typedFields.contains(stepper)) typedFields.push(stepper);
+      }
+      return;
+    }
+    for (apply in formulaFields) apply();
+  }
+
+  function applyFormula(stepper:NumberStepper, inner:TextField, fieldName:String, isInt:Bool):Void
+  {
+    if (primaryEvent == null || stepper.disabled) return;
+    var text:String = inner.text;
+    var start:String = formulaStart.get(stepper) ?? '';
+    if (text == start || !NumberFormula.isFormula(text)) return;
+
+    var tail:Null<String> = NumberFormula.relativePart(text, start);
+    var whole:Float = tail == null ? NumberFormula.evaluate(text) : Math.NaN;
+    for (event in editedEvents)
+    {
+      var value:Float = tail == null ? whole : NumberFormula.evaluateOn(numberOf(event, fieldName), tail);
+      if (Math.isNaN(value)) continue;
+      if (stepper.min != null) value = Math.max(value, stepper.min);
+      if (stepper.max != null) value = Math.min(value, stepper.max);
+      if (isInt) event.set(fieldName, Math.round(value));
+      else
+        event.set(fieldName, value);
+    }
+
+    updateCameraPreview();
+    if (fieldAffectsBlockVisuals(fieldName)) updateBlockVisuals();
+    reload();
+    formulaStart.set(stepper, inner.text);
+    showFormula(inner);
+  }
+
+  /**
+   * The box goes dark blue while math is typed in it.
+   */
+  static inline var FORMULA_COLOR:Int = 0x1C2B4A;
+
+  function showFormula(inner:TextField):Void
+  {
+    if (inner.text != MIXED_TEXT && NumberFormula.isFormula(inner.text)) inner.backgroundColor = FORMULA_COLOR;
+    else
+      inner.backgroundColor = null;
+  }
+
+  /**
+   * An event's number for the field, falling back to the field's default if not set.
+   */
+  function numberOf(event:SongEventData, fieldName:String):Float
+  {
+    var value:Null<Float> = event.getFloat(fieldName);
+    if (value != null) return value;
+    var fallback:Dynamic = event.getSchema()?.getByName(fieldName)?.defaultValue;
+    return fallback != null ? (fallback : Float) : 0;
   }
 
   /**
@@ -415,7 +654,7 @@ abstract class BaseEventContainer extends VBox implements EditorContainer
     field.registerEvent(UIEvent.CHANGE, function(_:UIEvent):Void
     {
       if (primaryEvent == null || field.disabled) return;
-      if (loadedTexts.get(field) == field.text) return;
+      if (settling() || loadedTexts.get(field) == field.text) return;
       loadedTexts.set(field, field.text);
       setOnAll(fieldName, field.text);
       updateCameraPreview();
@@ -435,6 +674,7 @@ abstract class BaseEventContainer extends VBox implements EditorContainer
     markShared(field, allMatch(fieldName, defaultValue));
     final value:Bool = selected.getBool(fieldName) ?? defaultValue;
     quietly(field, () -> field.selected = value);
+    loadedBools.set(field, value);
   }
 
   /**
@@ -447,6 +687,7 @@ abstract class BaseEventContainer extends VBox implements EditorContainer
     field.registerEvent(UIEvent.CHANGE, function(_:UIEvent):Void
     {
       if (primaryEvent == null || field.disabled) return;
+      if (!isUserBoolChange(field, field.selected)) return;
       restoreMixedLabel(field);
       setOnAll(fieldName, field.selected);
       updateCameraPreview();

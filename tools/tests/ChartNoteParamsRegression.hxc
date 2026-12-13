@@ -1,0 +1,93 @@
+import flixel.FlxG;
+import funkin.modding.module.Module;
+import funkin.data.song.SongData.NoteParamData;
+import funkin.ui.debug.charting.ChartEditorState;
+import funkin.ui.debug.charting.handlers.ui.ChartEditorToolboxHandler;
+import haxe.ui.components.CheckBox;
+import haxe.ui.components.DropDown;
+import haxe.ui.components.TextField;
+import haxe.Json;
+
+class ChartNoteParamsRegression extends Module
+{
+  var phase = 0;
+  var elapsed = 0.0;
+  var toolbox = null;
+  var note = null;
+
+  public function new() { super('chart-note-params-regression', 500); }
+
+  function param(note, name)
+  {
+    for (value in note.params) if (value.name == name) return value.value;
+    return null;
+  }
+
+  override function onUpdate(event)
+  {
+    elapsed += event.elapsed;
+    if (phase == 0 && elapsed > 2)
+    {
+      phase = 1;
+      elapsed = 0;
+      FlxG.autoPause = false;
+      FlxG.switchState(() -> new ChartEditorState({loadFromTemplate: 'tutorial'}));
+    }
+    else if (phase == 1 && elapsed > 2 && Std.isOfType(FlxG.state, ChartEditorState))
+    {
+      phase = 2;
+      elapsed = 0;
+      var editor = FlxG.state;
+      note = editor.currentSongChartNoteData[0];
+      note.kind = 'play_animation';
+      note.params = [new NoteParamData('force', false), new NoteParamData('animation', 'hey'), new NoteParamData('target', 'opponent')];
+      editor.currentNoteSelection = [note];
+      editor.noteKindToPlace = 'play_animation';
+      ChartEditorToolboxHandler.showToolbox(editor, ChartEditorState.CHART_EDITOR_TOOLBOX_NOTE_DATA_LAYOUT);
+      toolbox = editor.activeToolboxes.get(ChartEditorState.CHART_EDITOR_TOOLBOX_NOTE_DATA_LAYOUT);
+      toolbox.refresh();
+    }
+    else if (phase == 2 && elapsed > 0.4)
+    {
+      phase = 3;
+      var editor = FlxG.state;
+      if (toolbox.paramComponents.length != 3) throw 'Note Properties omitted enum or boolean parameter controls';
+      var target = toolbox.findComponent('note-param-target', DropDown);
+      var animation = toolbox.findComponent('note-param-animation', TextField);
+      var force = toolbox.findComponent('note-param-force', CheckBox);
+      if (target == null || animation == null || force == null) throw 'Note parameter controls have the wrong types';
+      if (target.selectedItem.value != 'opponent' || animation.text != 'hey' || force.selected != false)
+        throw 'Note parameter controls read values by position instead of name';
+      var sparse = note.clone();
+      sparse.time += 125;
+      sparse.params = [];
+      editor.currentSongChartNoteData.push(sparse);
+      editor.currentNoteSelection = [note, sparse];
+      toolbox.setParam('play_animation', 1, 'singLEFT');
+      if (param(note, 'animation') != 'singLEFT' || param(note, 'target') != 'opponent' || param(note, 'force') != false)
+        throw 'Editing animation changed another saved parameter';
+      if (param(sparse, 'animation') != 'singLEFT' || param(sparse, 'target') != 'auto' || param(sparse, 'force') != true)
+        throw 'Editing a sparse note did not fill schema defaults';
+      editor.undoLastCommand();
+      if (param(note, 'animation') != 'hey' || sparse.params.length != 0)
+        throw 'Note parameter edit could not be undone';
+      editor.redoLastCommand();
+      var saved = Json.parse(editor.currentSongChartData.serialize(false));
+      var savedNotes = Reflect.field(saved.notes, editor.selectedDifficulty);
+      var savedNote = null;
+      for (candidate in savedNotes) if (candidate.t == note.time && candidate.d == note.data) { savedNote = candidate; break; }
+      if (savedNote == null) throw 'Edited note was missing from saved chart';
+      var values = {};
+      for (value in savedNote.p) Reflect.setField(values, value.n, value.v);
+      if (values.animation != 'singLEFT' || values.target != 'opponent' || values.force != false)
+        throw 'Saving the chart lost typed note parameter values';
+      editor.currentNoteSelection = [note];
+      note.params = [new NoteParamData('target', 'legacy-stage-prop')];
+      toolbox.refresh();
+      target = toolbox.findComponent('note-param-target', DropDown);
+      if (target.selectedItem == null || target.selectedItem.value != 'legacy-stage-prop')
+        throw 'An existing custom animation target was lost from the dropdown';
+      trace('CHART_NOTE_PARAMS_OK');
+    }
+  }
+}

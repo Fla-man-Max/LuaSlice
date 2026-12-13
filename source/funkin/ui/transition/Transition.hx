@@ -11,20 +11,24 @@ import flixel.math.FlxRect;
 import flixel.util.FlxColor;
 import flixel.util.FlxTimer;
 import flixel.util.typeLimit.NextState;
+import flixel.util.typeLimit.OneOfTwo;
 import funkin.assets.Assets.AssetType;
+import funkin.assets.Assets;
 import funkin.assets.Paths.AssetPath;
+import funkin.assets.ValidatedPaths as Paths;
 import funkin.data.song.SongRegistry;
 import funkin.play.PlayState;
+import funkin.ui.quickpanel.QuickPanelState;
+import funkin.ui.transition.StickerTransition;
+import funkin.ui.transition.Transition.FlxTransition;
 import funkin.ui.transition.loading.FunkayLoadingState;
 import funkin.ui.transition.loading.LoadingState;
 import funkin.ui.transition.loading.StickerLoadingState;
-import funkin.ui.transition.StickerTransition;
 import funkin.ui.transition.loading.ThrobberLoadingState;
 import funkin.ui.transition.progress.FunkinProgressBar;
 import funkin.util.FlxStateUtil;
+import funkin.util.Constants;
 import funkin.util.tasks.TaskHandler;
-import funkin.assets.Assets;
-import funkin.assets.ValidatedPaths as Paths;
 
 /**
  * Provides information about how to transition between states, including the asset query function to use during loading.
@@ -105,7 +109,7 @@ class Transition
     var topState:Null<FlxState> = FlxStateUtil.getTopmostSubState(FlxG.state, false);
     if (topState == null) return false;
 
-    if (Std.isOfType(topState, flixel.addons.transition.Transition)) return true;
+    if (Std.isOfType(topState, FlxTransition)) return true;
 
     if (Std.isOfType(topState, LoadingState)) return true;
 
@@ -141,8 +145,9 @@ class Transition
     results.append(LoadingState.queryAssets(type));
     results.append(FunkinProgressBar.queryAssets(type));
     results.append(ThrobberLoadingState.queryAssets(type));
+    results.append(QuickPanelState.queryAssets(type));
 
-    // Scripted loading screens must keep their assets cached before a transition starts.
+    // Scripted loading screens must have their assets cached before they are displayed.
     for (scriptedClass in LoadingState.listScriptClasses())
     {
       if (!LoadingState.scriptStaticHas(scriptedClass, 'queryAssets')) continue;
@@ -402,14 +407,15 @@ class Transition
 
   /**
    * Open and transition to a PlayState, with a defined transition between.
-   * Ensures all the assets require for that PlayState are loaded before continuing.
+   * Ensures all the assets required for that PlayState are loaded before continuing.
    * @param playStateParams Parameters for the PlayState.
    * @param transitionParams Parameters for the transition.
    * @param asSubState Whether the PlayState should be opened as a substate or switched to as a state.
    */
   public static function openPlayState(playStateParams:PlayStateParams,
     transitionParams:BaseTransitionParams,
-    asSubState:Bool = false):Void
+    asSubState:Bool = false,
+    ?allowCustomTransitions:Bool = true):Void
   {
     final session = playStateParams.diagnosticSession;
     if (session != null)
@@ -417,6 +423,50 @@ class Transition
       final generation = playStateParams.diagnosticGeneration;
       if (!asSubState || generation == null || !session.ownsPreview(generation)) return;
       transitionParams.canComplete = () -> session.ownsPreview(generation);
+    }
+    if (allowCustomTransitions)
+    {
+      var fadeIn:FadeType = FadeType.None;
+      var fadeOut:FadeType = FadeType.None;
+
+      switch (transitionParams.transition)
+      {
+        case TransitionType.LoadingScreen(
+          inFade,
+          outFade
+        ) | TransitionType.BlackScreen(inFade, outFade) | TransitionType.BlackWithThrobber(inFade, outFade) | TransitionType.Custom(_, inFade, outFade):
+          fadeIn = inFade;
+          fadeOut = outFade;
+
+        default:
+      }
+
+      var songTransition:OneOfTwo<String, TransitionType> = playStateParams.targetSong.getLoadingScreenType(
+        playStateParams.targetDifficulty,
+        playStateParams.targetVariation,
+        fadeIn,
+        fadeOut
+      );
+
+      if (Std.isOfType(songTransition, String))
+      {
+        var requestedScreen:String = songTransition.trim();
+        if (requestedScreen.length > 0 && requestedScreen.toLowerCase() != 'default')
+        {
+          transitionParams.transition = resolveSongTransition(
+            requestedScreen,
+            playStateParams.targetSong,
+            playStateParams.targetDifficulty,
+            playStateParams.targetVariation,
+            fadeIn,
+            fadeOut
+          );
+        }
+      }
+      else
+      {
+        transitionParams.transition = songTransition;
+      }
     }
     // Get the list of assets we need in order to parse the charts.
     var priorityAssetQuery:(AssetType) -> Array<AssetPath> = (type:AssetType) ->
@@ -443,9 +493,7 @@ class Transition
       var future = TaskHandler.performSimpleTask(() ->
       {
         trace('[LOADING] Caching charts...');
-        final targetDifficulty = playStateParams.targetSong.getDifficulty(
-          playStateParams.targetDifficulty, playStateParams.targetVariation
-        );
+        final targetDifficulty = playStateParams.targetSong.getDifficulty(playStateParams.targetDifficulty, playStateParams.targetVariation);
         if (targetDifficulty?.notes == null)
         {
           var forceReload:Bool = true;
@@ -494,9 +542,40 @@ class Transition
     }
   }
 
+  /**
+   * Resolve a loading-screen name returned by Song.getLoadingScreenType().
+   * Unknown names are treated as Custom TransitionType.
+   */
+  public static function resolveSongTransition(requestedScreen:String,
+    song:funkin.play.song.Song,
+    difficulty:Null<String>,
+    variation:Null<String>,
+    fadeIn:FadeType,
+    fadeOut:FadeType):TransitionType
+  {
+    var screenKey:String = requestedScreen.toLowerCase();
+
+    return switch (screenKey)
+    {
+      case 'funkay' | 'funkayloadingstate' | 'loading' | 'loadingscreen':
+        TransitionType.LoadingScreen(fadeIn, fadeOut);
+      case 'black' | 'blackscreen':
+        TransitionType.BlackScreen(fadeIn, fadeOut);
+      case 'throbber' | 'blackwiththrobber':
+        TransitionType.BlackWithThrobber(fadeIn, fadeOut);
+      case 'none':
+        TransitionType.None;
+      case 'sticker':
+        var songDifficulty = song.getDifficulty(difficulty, variation);
+        TransitionType.Sticker(songDifficulty?.stickerPack ?? Constants.DEFAULT_STICKER_PACK);
+      default:
+        TransitionType.Custom(requestedScreen, fadeIn, fadeOut);
+    }
+  }
+
   static function createCustomLoadingState(className:String, target:TransitionTarget, params:TransitionParams):LoadingState
   {
-    var loadingState:Null<LoadingState> = LoadingState.scriptInit(className, target, params);
+    var loadingState:Null<LoadingState> = LoadingState.scriptInit(className, FlxColor.BLACK, target, params);
     if (loadingState != null) return loadingState;
 
     trace('[TRANSITION] Failed to create scripted loading state "${className}". Falling back to the default loading screen.');
@@ -672,7 +751,9 @@ class Transition
 
         var tileData:Null<TransitionTileData> = null;
 
-        return new TransitionData(FADE, color, duration, direction, tileData, region, cameraMode);
+        var fade:TransitionData = new TransitionData(FADE, color, duration, direction, tileData, region, cameraMode);
+        fade.tweenOptions.ease = flixel.tweens.FlxEase.quartInOut;
+        return fade;
 
       case FadeType.DiamondTile:
         // Diamond Transition
@@ -761,7 +842,7 @@ class Transition
 
 /**
  * Provides data on what the transition looks like.
- * Does it use a loading screen? How does it fade into and out of that loading screen?
+ * Does it use a loading screen? How does it fade into and out of the loading screen?
  */
 enum TransitionType
 {
@@ -921,19 +1002,21 @@ enum abstract FadeDirection(String)
       case FadeDirection.North:
         return new FlxPoint(0, 1);
       case FadeDirection.NorthEast:
-        return new FlxPoint(1, 1);
-      case FadeDirection.NorthWest:
         return new FlxPoint(-1, 1);
+      case FadeDirection.NorthWest:
+        return new FlxPoint(1, 1);
       case FadeDirection.South:
         return new FlxPoint(0, -1);
       case FadeDirection.SouthEast:
-        return new FlxPoint(1, -1);
-      case FadeDirection.SouthWest:
         return new FlxPoint(-1, -1);
+      case FadeDirection.SouthWest:
+        return new FlxPoint(1, -1);
       case FadeDirection.East:
-        return new FlxPoint(1, 0);
-      case FadeDirection.West:
         return new FlxPoint(-1, 0);
+      case FadeDirection.West:
+        return new FlxPoint(1, 0);
     }
   }
 }
+
+typedef FlxTransition = flixel.addons.transition.Transition;

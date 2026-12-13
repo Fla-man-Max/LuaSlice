@@ -16,6 +16,7 @@ using StringTools;
  * Utilities for reading and writing files on various platforms.
  */
 @:nullSafety
+@:noPatch
 class FileUtil
 {
   /**
@@ -27,6 +28,11 @@ class FileUtil
    * File filter for Friday Night Funkin' stage files.
    */
   public static final FILE_FILTER_FNFS:FileFilter = new FileFilter('Friday Night Funkin\' Stage', '*.fnfs');
+
+  /**
+   * File filter for Friday Night Funkin' character files.
+   */
+  public static final FILE_FILTER_FNFCHAR:FileFilter = new FileFilter('Friday Night Funkin\' Character', '*.fnfchar');
 
   /**
    * File filter for JSON data files.
@@ -92,6 +98,9 @@ class FileUtil
       'libvlc.dll',
       'libvlccore.dll',
       'lime.ndll',
+      'discord_partner_sdk.dll',
+      'libdiscord_partner_sdk.so',
+      'libdiscord_partner_sdk.dylib',
       'scores.json'
     ];
 
@@ -330,7 +339,8 @@ class FileUtil
     ?typeFilter:Array<FileFilter>,
     ?onSave:(String) -> Void,
     ?onCancel:() -> Void,
-    ?defaultPath:String):Void
+    ?defaultPath:String,
+    ?onError:String->Void):Void
   {
     #if html5
     trace('WARNING: saveFile not implemented for this platform');
@@ -346,7 +356,20 @@ class FileUtil
       {
         if (data != null)
         {
-          Bytes.toFile(filepath, data);
+          try
+          {
+            #if android
+            if (filepath.startsWith('content://')) writeAndroidDocument(filepath, data);
+            else
+            #end
+            Bytes.toFile(filepath, data);
+          }
+          catch (error)
+          {
+            if (onError != null) onError(Std.string(error));
+            else if (onCancel != null) onCancel();
+            return;
+          }
         }
 
         if (onSave != null)
@@ -460,7 +483,8 @@ class FileUtil
     ?onSave:(Array<String>) -> Void,
     ?onCancel:() -> Void,
     ?defaultPath:String,
-    force:Bool = false):Void
+    force:Bool = false,
+    ?onError:String->Void):Void
   {
     saveFile('Save chart as FNFC...', createZIPFromEntries(resources), [FILE_FILTER_FNFC], (path:String) ->
     {
@@ -470,7 +494,7 @@ class FileUtil
       {
         onSave([path]);
       }
-    }, onCancel, defaultPath);
+    }, onCancel, defaultPath, onError);
   }
 
   /**
@@ -650,6 +674,18 @@ class FileUtil
   public static function writeBytesToPath(path:String, data:Bytes, mode:FileWriteMode = Skip):Void
   {
     #if sys
+    #if android
+    if (path.startsWith('content://'))
+    {
+      switch (mode)
+      {
+        case Force: writeAndroidDocument(path, data);
+        case Skip:
+        case Ask: throw 'Document already exists: "$path"';
+      }
+      return;
+    }
+    #end
     if (directoryExists(path))
     {
       throw 'Target path is a directory, not a file: "$path"';
@@ -686,6 +722,45 @@ class FileUtil
     throw 'Direct file writing by path is not supported on this platform.';
     #end
   }
+
+  #if android
+  static function writeAndroidDocument(path:String, data:Bytes):Void
+  {
+    final write = funkin.external.android.JNIUtil.createStaticMethod('funkin/util/DocumentUtil', 'writeFromFile',
+      '(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;');
+    if (write == null) throw 'Android document writer is unavailable';
+
+    final directory = lime.system.System.applicationStorageDirectory;
+    createDirIfNotExists(directory);
+    var stagingPath:String;
+    do
+    {
+      stagingPath = Path.join([directory, 'document-${Std.random(0x3fffffff)}.tmp']);
+    }
+    while (sys.FileSystem.exists(stagingPath));
+
+    var failure:Null<String> = null;
+    try
+    {
+      sys.io.File.saveBytes(stagingPath, data);
+      failure = write(path, stagingPath);
+    }
+    catch (error)
+    {
+      failure = Std.string(error);
+    }
+    try
+    {
+      if (sys.FileSystem.exists(stagingPath)) sys.FileSystem.deleteFile(stagingPath);
+    }
+    catch (error)
+    {
+      trace('Could not remove temporary document: ${Std.string(error)}');
+    }
+
+    if (failure != null) throw failure;
+  }
+  #end
 
   /**
    * Write string file contents directly to the end of a file at the given path.
@@ -1370,6 +1445,7 @@ class FileUtil
  * Utilities for reading and writing files on various platforms.
  * Wrapper for `FileUtil` that sanitizes paths for script safety.
  */ @:nullSafety
+@:noPatch
 class FileUtilSandboxed
 {
   /**
@@ -1427,32 +1503,7 @@ class FileUtilSandboxed
     }
 
     #if sys
-    // TODO: figure out how to get "real" path of symlinked paths
-    #if linux
-    // The implementation on Linux fails if the path doesn't exist
-    var realPath:Null<String> = null;
-    var unresolvedSegments:Array<String> = [];
-    while (realPath == null && sanitized.length > 0)
-    {
-      realPath = sys.FileSystem.fullPath(Path.join([FileUtil.gameDirectory].concat(sanitized)));
-      if (realPath == null) unresolvedSegments.unshift(sanitized.pop() ?? continue);
-    }
-
-    if (unresolvedSegments.length > 0)
-    {
-      if (realPath != null) unresolvedSegments.unshift(realPath);
-      realPath = Path.join(unresolvedSegments);
-    }
-    #else
-    final realPath:Null<String> = sys.FileSystem.fullPath(Path.join([FileUtil.gameDirectory].concat(sanitized)));
-    #end
-
-    if (realPath == null || !realPath.startsWith(FileUtil.gameDirectory))
-    {
-      return FileUtil.gameDirectory;
-    }
-
-    return realPath;
+    return luaslice.util.ConfinedPath.resolve(FileUtil.gameDirectory, sanitized.join('/')) ?? FileUtil.gameDirectory;
     #else
     return sanitized.join('/');
     #end
@@ -1465,16 +1516,33 @@ class FileUtilSandboxed
    * @param sanitizeFirst Whether to sanitize the path first.
    * @return Whether the path is protected.
    */
-  public static function isProtected(path:String, sanitizeFirst:Bool = true):Bool
+  public static function isProtected(path:String, sanitizeFirst:Bool = true, checkRoot:Bool = true):Bool
   {
     if (sanitizeFirst) path = sanitizePath(path);
-    @:privateAccess for (protected in FileUtil.PROTECTED_PATHS)
+    #if (windows || mac)
+    path = path.toLowerCase();
+    #end
+    @:privateAccess for (entry in FileUtil.PROTECTED_PATHS)
     {
+      var protected:String = #if (windows || mac) entry.toLowerCase() #else entry #end;
       if (path == protected || (protected.contains('*') && path.startsWith(protected.substring(0, protected.indexOf('*')))))
       {
         return true;
       }
     }
+
+    #if sys
+    if (!checkRoot) return false;
+
+    // Block files directly in the game root to stop DLL hijacking (e.g. version.dll)
+    var root:String = Path.removeTrailingSlashes(Path.normalize(FileUtil.gameDirectory));
+    var parent:String = Path.removeTrailingSlashes(Path.normalize(Path.directory(path)));
+    #if (windows || mac)
+    root = root.toLowerCase();
+    parent = parent.toLowerCase();
+    #end
+    if (parent == root && !FileUtil.directoryExists(path)) return true;
+    #end
 
     return false;
   }
@@ -1488,6 +1556,11 @@ class FileUtilSandboxed
    * File filter for Friday Night Funkin' stage files.
    */
   public static final FILE_FILTER_FNFS:FileFilter = FileUtil.FILE_FILTER_FNFS;
+
+  /**
+   * File filter for Friday Night Funkin' character files.
+   */
+  public static final FILE_FILTER_FNFCHAR:FileFilter = FileUtil.FILE_FILTER_FNFCHAR;
 
   /**
    * File filter for JSON data files.
@@ -1688,7 +1761,10 @@ class FileUtilSandboxed
 
   public static function createDirIfNotExists(dir:String):Void
   {
-    FileUtil.createDirIfNotExists(sanitizePath(dir));
+    dir = sanitizePath(dir);
+    if (FileUtil.directoryExists(dir)) return;
+    if (isProtected(dir, false, false)) throw 'Cannot create protected path: "$dir"';
+    FileUtil.createDirIfNotExists(dir);
   }
 
   public static function readDir(path:String):Array<String>

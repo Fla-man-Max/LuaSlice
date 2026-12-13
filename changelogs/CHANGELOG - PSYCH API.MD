@@ -1,6 +1,102 @@
 # Psych Lua API Changelog
 
-Changes to LuaSlice's Psych Lua API. The script folders, examples, and compatibility notes are below the changelog.
+All notable changes to LuaSlice's Psych Lua API and Psych mod support will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+The script folders, examples, and compatibility notes are below the changelog.
+
+## How much is done
+
+Psych mod support is about 70% done. That counts 14 of the 20 planned mod import features as finished, with Psych `.hx` scripts counted as half because they are built but have not been tried on a real mod. This is only about importing mods. The Psych Lua functions have not been counted against Psych 1.0.4. It was made and checked with a small test mod, not with real Psych mods from other people yet.
+
+Done:
+
+- Finding Psych mods and making the `<Mod> (Psych)` copy
+- Song charts, events and audio
+- Freeplay songs
+- Characters
+- Stages and their objects
+- Story weeks (name, songs, title picture, hidden weeks)
+- The week order from `weekList.txt`
+- Story menu characters and week backgrounds
+- Locked weeks
+- Lua scripts
+- Health bar colours and `hideFreeplay`
+- `data/settings.json`
+- The Psych page in the Mod Menu, with the mod colour and the import problem list
+- Media folders (images, sounds, music, shaders, videos, fonts)
+
+Half done:
+
+- Psych `.hx` scripts
+
+Not done yet:
+
+- `arrowSkin`, `splashSkin` and `disableNoteRGB` in a song
+- `hiddenUntilUnlocked`
+- The name and description from `pack.json`
+- `runsGlobally`
+- `stageUI`, `preload` and the quality filters of a stage
+
+## [0.3.2] - 2026-11-29
+
+### Added
+
+- Added Psych `.hx` scripts. They are found in `scripts`, `stages`, `characters`, `custom_events`, `custom_notetypes` and each song's `data` folder. Each one becomes a `<name>-hscript.luap` file that runs the script with `runHaxeCode` and gives it the usual hooks, like `onCreate`, `onUpdate`, `onBeatHit`, `onStepHit`, `goodNoteHit` and `onEvent`.
+- `setSpriteShader`, `removeSpriteShader` and the `setShader` functions take a camera (`camGame`, `camHUD` or `camOther`) now, so a shader can cover the whole screen.
+- The Reset button of a controller on the Psych page of the Mod Menu opens the list of import problems.
+- A song that sets `arrowSkin`, `splashSkin` or `disableNoteRGB` adds a warning to the import problems, because those aren't supported yet.
+
+### Changed
+
+- The import log still warns about `.hx` files, but now says that only the parts that use classes LuaSlice doesn't have will fail.
+
+### Compatibility
+
+- A Psych `.hx` script can only use the classes `runHaxeCode` knows. Anything else shows an error in the log. This hasn't been tried with a real Psych mod yet.
+
+## [0.3.1] - 2026-11-28
+
+### Added
+
+- Added the story menu characters of a Psych week, from `images/menucharacters`, with their idle and confirm animations, standing where Psych puts them.
+- The background picture of a week (`images/menubackgrounds/menu_<name>.png`) is the story level background now.
+- A week with `startUnlocked: false` unlocks after the week named in `weekBefore` is finished. The story menu shows a lock next to locked weeks.
+- Weeks keep the order of `weeks/weekList.txt`. Weeks that aren't in the list come after it, in alphabetical order.
+- `no_antialiasing` in a character becomes `isPixel`, `camera_speed` in a stage becomes the stage camera speed, and `isPixelStage` in a song uses the pixel note style.
+- The import log lists the names of the Psych `.hx` files that can't run.
+- Added a Psych page to the Mod Menu for the converted Psych mods. Press P to open it and L to go back, or use the button. Each page keeps its own lists, and DONE applies both.
+- The Mod Menu background fades to the colour from the mod's `pack.json` while that mod is selected.
+- Problems found while importing a Psych mod show in a red ERROR! box on the left of the Psych page. Click or tap the bar at the bottom of the box, or press I, to read the full list. They are saved in the converted copy, so they are still there on the next start.
+- The page buttons in the Mod Menu can be selected with the keyboard and light up when selected.
+
+### Compatibility
+
+- `hiddenUntilUnlocked` isn't supported. A locked week is shown with its lock.
+- A menu character that turns off smoothing in Psych is smoothed in the story menu.
+
+## [0.3.0] - 2026-11-27
+
+### Added
+
+- Added Psych Engine mod support. Drop a Psych mod into `mods/` as it is. When the game starts it builds a copy named `<Mod> (Psych)` next to the original and never changes the original. Turn the copy on in the Mod Menu.
+- The copy is built again when the original mod's files change. Delete the `(Psych)` folder to force a rebuild.
+- Song charts for each difficulty, `data/<song>/events.json`, `Inst.ogg`, and `Voices.ogg`, `Voices-Player.ogg` or `Voices-Opponent.ogg` are converted. The songs show up in Freeplay under one generated level named `<Mod> Songs`.
+- Characters from `characters/*.json` are converted with their animations, offsets, scale, sing time, sprite sheet and health icon. `vocals_file` picks which vocal file a character uses.
+- Stages from `stages/*.json` are converted with their zoom, character spots, camera offsets and objects (`sprite`, `animatedSprite` and `square`). Hiding the girlfriend works too.
+- Weeks from `weeks/*.json` become Story Mode levels with the week name, its songs and its title picture from `images/storymenu`. Weeks hidden from Story Mode stay hidden. Songs that aren't in any week stay in the generated `<Mod> Songs` level.
+- Lua scripts are copied into the converted copy as `.luap`, so the Psych Lua support runs them without renaming. This covers `scripts`, `stages`, `characters`, `custom_events`, `custom_notetypes` and each song's `data` folder. The mod's `images`, `sounds`, `music`, `shaders`, `videos` and `fonts` folders are copied along with them.
+- Health bar colours from `healthbar_colors` work, and a week with `hideFreeplay` stays out of Freeplay. `data/settings.json` is copied, so `getModSetting` can read it.
+
+### Compatibility
+
+- A song that names a character or stage the mod doesn't have plays with `bf`, `dad`, `gf` or the main stage instead.
+- A stage whose look is built by a Lua script gets it from that script, so the converted stage has no objects of its own.
+- Psych `.hx` files can't run yet, because they use Psych's own classes.
+- A single `Voices.ogg` plays as the player's vocals.
+- A mod that already has a `_polymod_meta.json` is treated as a normal LuaSlice mod and left alone.
 
 ## [0.2.0] - 2026-10-26
 
@@ -14,7 +110,7 @@ Changes to LuaSlice's Psych Lua API. The script folders, examples, and compatibi
 
 ### Compatibility
 
-- `setTimeBarColors` is accepted but has no effect: V-Slice does not have Psych's time bar.
+- V-Slice has no Psych time bar. `setTimeBarColors` reports an unsupported-feature error; `isLuaFunctionSupported('setTimeBarColors')` returns `false`.
 - `startDialogue` uses V-Slice conversations, not Psych dialogue JSON. A path uses its file name as the conversation id.
 - `getModSetting` reads saved values or defaults from the mod's `data/settings.json`.
 - `loadSong` uses V-Slice song ids; spaces become dashes and names are lowercased.
@@ -84,7 +180,7 @@ end
 
 Lua receives a snapshot of the data, not a live Haxe Map. HScript, SScript and NxScript receive the event itself and can edit its Map, call `cancel()` or `stopPropagation()`. Cancellation prevents the sender's associated behavior only when the sender checks `eventCanceled`; it does not stop propagation. Ordinary chart events still use `onEvent`.
 
-Requires LuaSlice v0.1.0 or newer. This port follows Psych Engine 1.0.4, but runs on FNF v0.8.6. Some things work differently because LuaSlice still uses V-Slice's gameplay and asset formats.
+Requires LuaSlice v0.1.0 or newer. This port follows Psych Engine 1.0.4 while using V-Slice's gameplay and asset formats. The current migration targets FNF Preview 4; `vSliceVersion` reads the version from the running game's metadata.
 
 Scripts run on LuaJIT 2.1, using hxluajit 1.0.5 and hxluajit-wrapper 1.0.0. Haxe calls use Iris 1.1.3.
 
@@ -101,12 +197,21 @@ Each Lua file has its own globals. The following folders are relative to the mod
 | `*.luapg` at the mod root, or `scripts/*.luapg` | Every song |
 | `scripts/*.luap` | Every song, following Psych's folder convention |
 | `data/<song-id>/*.luap`, `data/songs/<song-id>/*.luap`, or `songs/<song-id>/*.luap` | That song |
+| `gameplay/songs/<song-id>/*.luap` | That song, using Preview 4 paths |
 | `stages/<stage-id>.luap` | The current stage |
+| `gameplay/stages/<stage-id>/<stage-id>.luap` | The current stage, using Preview 4 paths |
 | `characters/<character-id>.luap` | Each character used by that stage |
+| `gameplay/characters/<character-id>/<character-id>.luap` | Each active character, using Preview 4 paths |
 | `custom_notetypes/<kind>.luap` | A note kind present in the chart |
 | `custom_events/<event-name>.luap` | An event present in the chart |
 
 Rename your Psych scripts from `.lua` to `.luap`. For a script that runs in every song, put a `.luapg` file in the mod root or `scripts/`.
+
+The song, stage, character, custom-event and custom-note locations also accept `.luapg`. When both layouts contain the same logical script, the Preview 4 path wins within that mod. A higher-priority mod still overrides a lower-priority mod regardless of its folder layout. Disabled mods are not scanned.
+
+`.luapg` means global discovery, not a shared Lua interpreter: each Psych file keeps its own globals, as in Psych Engine. Use `getVar` / `setVar` or explicit script calls to share data during the song. LuaSlice's original `.luag` scripts are a separate runtime.
+
+Lua note callbacks receive the Psych scalar arguments. File-based HScript note callbacks receive the live V-Slice `NoteSprite` or `SustainTrail`, not a Psych `Note`: use `note.noteData` for its chart data and `note.direction` (heads) or `note.noteDirection` (holds) for the lane. Do not retain recycled note sprites across songs. Pre-hit hooks run before the hit; normal hit hooks run after the native hit.
 
 Global means it loads in every song, not that all scripts share variables. Each Psych script has its own Lua state. Use `setVar`/`getVar` or the cross-script helpers to share values.
 

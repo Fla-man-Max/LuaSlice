@@ -1,0 +1,33 @@
+import funkin.modding.module.Module;
+import funkin.assets.Assets as NativeAssets;
+import funkin.assets.FunkinAssetCache;
+
+class FontAssetRegression extends Module
+{
+  var started = false;
+  var remaining = 0;
+
+  public function new() { super('font-asset-regression', 500); }
+
+  override function onUpdate(event)
+  {
+    if (started) return;
+    started = true;
+    var paths = NativeAssets.queryPersistentAssets('FONT');
+    var fonts = [];
+    for (path in paths)
+      if (path.toString() == 'flixel/fonts/nokiafc22.ttf' || path.toString() == 'flixel/fonts/monsterrat.ttf') fonts.push(path);
+    if (fonts.length != 2) throw 'Embedded Flixel fonts were not present in the catalog';
+    remaining = fonts.length;
+    for (path in fonts)
+    {
+      FunkinAssetCache.instance.fetchFont(path).onComplete(function(font) {
+        if (font == null || font.fontName == null || font.fontName == '') throw 'Embedded font was empty';
+        remaining--;
+        if (remaining == 0) trace('FONT_ASSET_REGRESSION_OK');
+      }).onError(function(error) {
+        throw 'Embedded asset font could not load through the native cache: ' + error;
+      });
+    }
+  }
+}

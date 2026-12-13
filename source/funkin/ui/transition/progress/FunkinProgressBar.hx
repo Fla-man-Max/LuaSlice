@@ -8,18 +8,19 @@ import funkin.graphics.FunkinSprite;
 import funkin.group.FunkinGroup.FunkinSpriteGroup;
 import funkin.modding.PolymodHandler;
 import funkin.util.MathUtil;
+import haxe.io.Path;
 import json2object.JsonParser;
 import polymod.Polymod;
 import polymod.PolymodAssets;
 
 /**
- * A FunkinGroup that holds a progress bar and a a loading character on top.
+ * A FunkinGroup that holds a progress bar and a loading character on top.
  */
 @:nullSafety
 class FunkinProgressBar extends FunkinSpriteGroup
 {
   /**
-   * The default path that a loading character is loaded from.
+   * The default path for loading characters.
    */
   public static final CHARACTER_PATH:String = 'ui/loading/characters/';
 
@@ -27,8 +28,8 @@ class FunkinProgressBar extends FunkinSpriteGroup
    * The default paths for base game characters.
    */
   public static final BASE_GAME_CHARACTER_PATHS:Array<String> = [
-    Paths.json('ui/loading/characters/bf/bf').toString(),
-    Paths.json('ui/loading/characters/gf/gf').toString()
+    Paths.json('ui/loading/characters/bf/bf', false).toString(),
+    Paths.json('ui/loading/characters/gf/gf', false).toString()
   ];
 
   /**
@@ -46,6 +47,33 @@ class FunkinProgressBar extends FunkinSpriteGroup
    * The target X position of the progress bar.
    */
   public var barTargetX:Float = 0;
+
+  /**
+   * The time it takes for the bar to fill from 0 to 1, in seconds.
+   */
+  public static final FILL_TIME:Float = 0.35;
+
+  /**
+   * The progress the bar is moving toward, from 0 to 1.
+   */
+  public var targetProgress(default, null):Float = 0;
+
+  /**
+   * The progress the bar is currently showing, from 0 to 1.
+   */
+  public var displayProgress(default, null):Float = 0;
+
+  /**
+   * Whether the bar is visually full.
+   */
+  public var isFilled(get, never):Bool;
+
+  function get_isFilled():Bool
+  {
+    return displayProgress >= 1;
+  }
+
+  var barStartX:Float = 0;
 
   /**
    * The loading bar.
@@ -80,19 +108,18 @@ class FunkinProgressBar extends FunkinSpriteGroup
     var results:Array<AssetPath> = [];
 
     // Assets for each character.
-    var entries = loadEntries();
-    for (entry in entries)
+    for (entry in getCharacterEntries())
     {
       switch (type)
       {
         case IMAGE:
-          results.push(funkin.assets.Paths.image(entry.path));
+          results.push(Paths.image(entry.path, false));
 
         case XML:
-          results.push(funkin.assets.Paths.xml(entry.path));
+          results.push(Paths.xml(entry.path, false));
 
         case JSON:
-          results.push(funkin.assets.Paths.json(entry.path));
+          results.push(Paths.json(entry.path, false));
 
         default:
           // No assets.
@@ -129,7 +156,10 @@ class FunkinProgressBar extends FunkinSpriteGroup
     micStand.y = FlxG.height - (micStand.height + 30);
     add(micStand);
 
-    barTargetX = micStand.x;
+    barStartX = micStand.x;
+    barTargetX = barStartX;
+    targetProgress = 0;
+    displayProgress = 0;
 
     bar.alpha = 0.9;
     bar.makeSolidColor(Std.int(micStand.width) + BAR_PAD, Std.int(micStand.height) + BAR_PAD, FlxColor.BLACK);
@@ -150,16 +180,20 @@ class FunkinProgressBar extends FunkinSpriteGroup
    */
   public function loadCharacter():Void
   {
-    var entries:Array<CharacterEntry> = loadEntries();
-    if (entries.length == 0) return;
+    loadEntries((entries:Array<CharacterEntry>) ->
+    {
+      if (entries.length == 0) return;
 
-    // Select a random character by weights.
-    var entry:CharacterEntry = FlxG.random.getObject(entries, entries.map((entry) -> entry.data.weight));
+      // Select a random character by weights.
+      var entry:Null<CharacterEntry> = FlxG.random.getObject(entries, entries.map((entry) -> entry?.data?.weight));
+      if (entry == null) return;
 
-    // Load the character.
-    character.loadCharacter(entry.data, entry.path, entry.modId);
-    character.zIndex = 300;
-    add(character);
+      // Load the character.
+      var data:LoadingCharacterData = cast entry.data;
+      character.loadCharacter(data, entry.path, entry.modId);
+      character.zIndex = 300;
+      add(character);
+    });
   }
 
   /**
@@ -171,8 +205,18 @@ class FunkinProgressBar extends FunkinSpriteGroup
    */
   public function updateProgress(loaded:Int, total:Int):Void
   {
-    var currentProgress:Float = (loaded / total).clamp(0, 1);
-    barTargetX += (bar.width * currentProgress - BAR_PAD - BAR_PAD) + BAR_PAD;
+    if (total <= 0) return;
+    setProgress(loaded / total);
+  }
+
+  /**
+   * Set the progress the bar should move toward.
+   *
+   * @param progress The progress, from 0 to 1.
+   */
+  public function setProgress(progress:Float):Void
+  {
+    targetProgress = Math.max(targetProgress, progress.clamp(0, 1));
   }
 
   override public function update(elapsed:Float):Void
@@ -184,67 +228,154 @@ class FunkinProgressBar extends FunkinSpriteGroup
       if (child != null && child.cameras != cameras) child.cameras = cameras;
     }
 
-    bar.x = MathUtil.smoothLerpPrecision(bar.x, barTargetX, elapsed, 0.2);
+    if (displayProgress < targetProgress)
+    {
+      var eased:Float = MathUtil.smoothLerpPrecision(displayProgress, targetProgress, elapsed, 0.2);
+      displayProgress = Math.min(targetProgress, Math.max(eased, displayProgress + elapsed / FILL_TIME));
+    }
+    barTargetX = barStartX + (bar.width - BAR_PAD) * displayProgress;
+    bar.x = barTargetX;
   }
 
   /**
    * Load character data so that
    */
-  static function loadEntries():Array<CharacterEntry>
+  static function loadEntries(onComplete:Array<CharacterEntry>->Void):Void
   {
-    var characterData:Array<CharacterEntry> = [];
+    var entries:Array<CharacterEntry> = getCharacterEntries();
+    if (entries.length == 0)
+    {
+      onComplete([]);
+      return;
+    }
+
+    var pending:Int = entries.length;
+    var onEntryLoaded:(CharacterEntry, Null<String>) -> Void = (entry, jsonString) ->
+    {
+      entry.data = parseEntry(jsonString, '${entry.path}.json');
+
+      pending--;
+      if (pending == 0)
+      {
+        onComplete(entries.filter((entry) -> entry.data != null));
+      }
+    };
+
+    for (entry in entries)
+    {
+      var assetPath:AssetPath = Paths.json(entry.path, false);
+      #if html5
+      var dataFuture = entry.modId != '' ? PolymodAssets.loadTextFromMod(assetPath.toString(), entry.modId) : funkin.assets.Assets.loadText(assetPath);
+      dataFuture.onComplete((jsonString:String) ->
+      {
+        onEntryLoaded(entry, jsonString);
+      }).onError((error:Dynamic) ->
+        {
+          trace(' LOADING SCREEN '.bold().bg_orange() + ' Could not load character data "${assetPath}": ${Std.string(error)}');
+          onEntryLoaded(entry, null);
+        });
+      #else
+      var jsonString:Null<String> = null;
+
+      if (entry.modId == '')
+      {
+        @:privateAccess
+        jsonString = Polymod.assetLibrary.getTextDirectly(assetPath.toString(), '');
+
+        if (jsonString == null || jsonString == '')
+        {
+          if (assetPath.exists())
+          {
+            try
+            {
+              jsonString = funkin.assets.Assets.getText(assetPath);
+            }
+            catch (error:Dynamic)
+            {
+              trace(' LOADING SCREEN '.bold().bg_orange() + ' Could not read base character data "${assetPath}": ${Std.string(error)}');
+            }
+          }
+        }
+      }
+      else
+      {
+        @:privateAccess
+        jsonString = Polymod.assetLibrary.getTextDirectly(assetPath.toString(), entry.modId);
+      }
+
+      onEntryLoaded(entry, jsonString);
+      #end
+    }
+  }
+
+  static function getCharacterEntries():Array<CharacterEntry>
+  {
+    var entries:Array<CharacterEntry> = [];
 
     // Load base game characters.
     for (path in BASE_GAME_CHARACTER_PATHS)
     {
-      #if html5
-      if (!lime.utils.Assets.isLocal(path, lime.utils.AssetType.TEXT)) continue;
-      var jsonString = lime.utils.Assets.getText(path);
-      #else
-      // TODO: getTextDirectly doesn't work on HTML5, that should probably get fixed upstream...
-      var jsonString = PolymodAssets.getTextDirectly(path);
-      #end
-
-      var data:Null<LoadingCharacterData> = parseEntry(jsonString, path);
-      if (data != null)
-      {
-        var basePath = haxe.io.Path.withoutExtension(path);
-        characterData.push({
-          path: basePath,
-          data: cast data, // Cast from Null<LoadingCharacterData> to LoadingCharacterData.
-          modId: ''
-        });
-      }
+      entries.push({
+        path: Path.withoutExtension(normalizeAssetPath(path)),
+        data: null,
+        modId: ''
+      });
     }
 
     // Load modded characters.
-    var enabledModIds:Array<String> = PolymodHandler.enabledModIds.copy();
-    for (modId in enabledModIds)
+    for (modId in PolymodHandler.loadedModIds)
     {
+      if (modId == null || modId == '' || modId == 'basegame') continue;
+
       var paths:Array<String> = PolymodAssets.listInMod(modId);
-      var filteredPaths = paths.filter((assetPath) ->
+      var filteredPaths:Array<String> = paths.filter((assetPath) ->
       {
-        return assetPath.startsWith(CHARACTER_PATH) && assetPath.endsWith('.json');
+        var path:String = normalizeAssetPath(assetPath);
+        return path.startsWith(CHARACTER_PATH) && path.endsWith('.json');
       });
 
-      for (path in filteredPaths)
+      for (assetPath in filteredPaths)
       {
-        var jsonString = PolymodAssets.getTextFromMod(path, modId);
+        var path:String = normalizeAssetPath(assetPath);
+        var entryPath:String = Path.withoutExtension(path);
+        var existing:Null<CharacterEntry> = entries.find((entry) -> entry.path == entryPath);
 
-        var data:Null<LoadingCharacterData> = parseEntry(jsonString, path);
-        if (data != null)
+        if (existing != null)
         {
-          var basePath = haxe.io.Path.withoutExtension(path);
-          characterData.push({
-            path: basePath,
-            data: cast data, // Cast from Null<LoadingCharacterData> to LoadingCharacterData.
+          existing.modId = modId;
+        }
+        else
+        {
+          entries.push({
+            path: entryPath,
+            data: null,
             modId: modId
           });
         }
       }
     }
 
-    return characterData;
+    return entries;
+  }
+
+  /**
+   * Normalize asset path to a path relative to the assets folder.
+   */
+  static function normalizeAssetPath(path:String):String
+  {
+    var normalized:String = StringTools.replace(path, '\\', '/');
+
+    while (normalized.startsWith('/'))
+    {
+      normalized = normalized.substr(1);
+    }
+
+    if (normalized.startsWith('assets/'))
+    {
+      normalized = normalized.substr('assets/'.length);
+    }
+
+    return normalized;
   }
 
   static function parseEntry(jsonString:Null<String>, path:String):Null<LoadingCharacterData>
@@ -262,10 +393,8 @@ class FunkinProgressBar extends FunkinSpriteGroup
       for (error in parser.errors) funkin.data.DataError.printError(error);
       return null;
     }
-    else
-    {
-      return parser.value;
-    }
+
+    return parser.value;
   }
 }
 
@@ -275,6 +404,6 @@ class FunkinProgressBar extends FunkinSpriteGroup
 typedef CharacterEntry =
 {
   var path:String;
-  var data:LoadingCharacterData;
+  var data:Null<LoadingCharacterData>;
   var modId:String;
 }

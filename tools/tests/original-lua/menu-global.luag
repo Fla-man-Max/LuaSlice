@@ -1,0 +1,21 @@
+menuShared = 40
+menuCreates = 0
+menuUpdates = 0
+local probe = false
+function onCustom(id)
+  if id == 'script-menu-probe' then probe = true end
+end
+function onCreate()
+  assert(menuShared == 42, 'Shared menu helpers did not load in the same Lua environment')
+  menuCreates = menuCreates + 1
+end
+function onUpdate(elapsed)
+  assert(type(elapsed) == 'number', 'Menu update argument was lost')
+  if probe then assert(elapsed == 0.25, 'Explicit menu update argument changed') end
+  menuUpdates = menuUpdates + 1
+end
+function onDestroy()
+  if not probe then return end
+  assert(menuCreates == 1 and menuUpdates == 1, 'Global menu hooks did not execute exactly once')
+  debugPrint('SCRIPT_MENU_GLOBAL_HOOKS_OK')
+end

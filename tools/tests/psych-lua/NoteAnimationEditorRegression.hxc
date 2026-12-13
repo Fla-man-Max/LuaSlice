@@ -8,10 +8,18 @@ import haxe.ui.components.DropDown;
 import haxe.ui.components.TextField;
 import haxe.ui.components.CheckBox;
 import haxe.ui.events.UIEvent;
+import haxe.ui.events.FocusEvent;
 
 class NoteAnimationEditorRegression extends Module
 {
-    var checked = false;
+    var phase = 0;
+    var elapsed = 0.0;
+    var editor = null;
+    var toolbox = null;
+    var note = null;
+    var oldKind = null;
+    var oldParams = null;
+    var oldSelection = null;
 
     public function new()
     {
@@ -20,35 +28,62 @@ class NoteAnimationEditorRegression extends Module
 
     override function onUpdate(event)
     {
-        if (checked || !Std.isOfType(FlxG.state, ChartEditorState)) return;
-        checked = true;
+        if (phase == 9 || !Std.isOfType(FlxG.state, ChartEditorState)) return;
+        elapsed += event.elapsed;
+        if (elapsed < 0.25) return;
+        elapsed = 0;
         try
         {
-        var editor = FlxG.state;
-        var oldKind = editor.noteKindToPlace;
-        var oldParams = editor.noteParamsToPlace;
-        var oldSelection = editor.currentNoteSelection;
-        var note = new SongNoteDataRaw(100, 0, 0, "play_animation", [
+        if (phase == 0)
+        {
+        editor = FlxG.state;
+        oldKind = editor.noteKindToPlace;
+        oldParams = editor.noteParamsToPlace;
+        oldSelection = editor.currentNoteSelection;
+        note = new SongNoteDataRaw(100, 0, 0, "play_animation", [
             new NoteParamData("animation", "idle"),
             new NoteParamData("target", "opponent"),
             new NoteParamData("force", 0)
         ]);
+        editor.currentSongChartNoteData.push(note);
         editor.noteKindToPlace = "play_animation";
         editor.currentNoteSelection = [note];
-        var toolbox = ChartEditorNoteDataToolbox.build(editor);
+        toolbox = ChartEditorNoteDataToolbox.build(editor);
         toolbox.refresh();
-        var target = toolbox.findComponent("noteParam-target", DropDown, true);
-        var animation = toolbox.findComponent("noteParam-animation", TextField, true);
-        var force = toolbox.findComponent("noteParam-force", CheckBox, true);
+        phase = 1;
+        return;
+        }
+        var target = toolbox.findComponent("note-param-target", DropDown, true);
+        var animation = toolbox.findComponent("note-param-animation", TextField, true);
+        var force = toolbox.findComponent("note-param-force", CheckBox, true);
         if (target == null || animation == null || force == null) throw "Play Animation parameter controls are missing";
+        if (phase == 1)
+        {
         if (target.selectedItem.value != "opponent" || animation.value != "idle" || force.selected)
             throw "Reordered legacy parameters were not restored by name";
         target.selectedItem = {text: "Player", value: "player"};
         target.dispatch(new UIEvent(UIEvent.CHANGE));
-        animation.value = "singLEFT";
-        animation.dispatch(new UIEvent(UIEvent.CHANGE));
+        phase = 2;
+        return;
+        }
+        if (phase == 2)
+        {
+        for (param in note.params)
+            if (param.name == "target" && param.value != "player") throw "Target dropdown did not serialize its value";
+        animation.text = "singLEFT";
+        animation.dispatch(new FocusEvent(FocusEvent.FOCUS_OUT));
+        phase = 3;
+        return;
+        }
+        if (phase == 3)
+        {
         force.selected = true;
         force.dispatch(new UIEvent(UIEvent.CHANGE));
+        phase = 4;
+        return;
+        }
+        if (phase == 4)
+        {
         for (param in note.params)
         {
             if (param.name == "target" && param.value != "player") throw "Target dropdown did not serialize its value";
@@ -58,25 +93,37 @@ class NoteAnimationEditorRegression extends Module
         if (!editor.saveDataDirty) throw "Animation parameter edits did not mark the chart dirty";
         note.params = [new NoteParamData("animation", "idle"), new NoteParamData("force", "false")];
         toolbox.refresh();
-        force = toolbox.findComponent("noteParam-force", CheckBox, true);
+        phase = 5;
+        return;
+        }
+        if (phase == 5)
+        {
         if (force.selected) throw "Legacy string false force was treated as enabled";
         note.params = [new NoteParamData("animation", "idle")];
         toolbox.refresh();
-        target = toolbox.findComponent("noteParam-target", DropDown, true);
-        force = toolbox.findComponent("noteParam-force", CheckBox, true);
+        phase = 6;
+        return;
+        }
+        if (phase == 6)
+        {
         if (target.selectedItem.value != "auto" || !force.selected) throw "Missing legacy parameters did not use defaults";
         note.params.push(new NoteParamData("target", "legacy-stage-prop"));
         toolbox.refresh();
-        target = toolbox.findComponent("noteParam-target", DropDown, true);
+        phase = 7;
+        return;
+        }
         if (target.selectedItem.value != "legacy-stage-prop") throw "Legacy stage prop targets were lost";
+        editor.currentSongChartNoteData.remove(note);
         toolbox.disposeComponent();
         editor.currentNoteSelection = oldSelection;
         editor.noteKindToPlace = oldKind;
         editor.noteParamsToPlace = oldParams;
+        phase = 9;
         trace("PLAY_ANIMATION_EDITOR_REGRESSION_OK");
         }
         catch (error:Dynamic)
         {
+            phase = 9;
             trace("COMMUNITY_REGRESSION_FAILED: " + error);
         }
     }

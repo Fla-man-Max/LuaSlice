@@ -20,13 +20,17 @@ import haxe.ui.RuntimeComponentBuilder;
 import haxe.ui.components.CheckBox;
 import haxe.ui.components.DropDown;
 import haxe.ui.components.Label;
+import haxe.ui.components.NumberStepper;
 import haxe.ui.components.Slider;
 import haxe.ui.containers.menus.Menu;
 import haxe.ui.containers.dialogs.CollapsibleDialog;
 import haxe.ui.containers.menus.MenuCheckBox;
 import haxe.ui.containers.dialogs.Dialog.DialogButton;
 import haxe.ui.containers.dialogs.Dialog.DialogEvent;
+import haxe.ui.core.Component;
 import haxe.ui.core.Screen;
+import haxe.ui.components.Image;
+import haxe.ui.events.MouseEvent;
 import haxe.ui.events.DragEvent;
 import haxe.ui.focus.FocusManager;
 
@@ -198,20 +202,28 @@ class ChartEditorToolboxHandler
     }
   }
 
+  /**
+   * Whether a toolbox is open.
+   */
+  public static function isToolboxOnScreen(toolbox:Null<Component>):Bool
+  {
+    return toolbox != null && Screen.instance.rootComponents.indexOf(toolbox) != -1;
+  }
+
   public static function refreshToolbox(state:ChartEditorState, id:String):Void
   {
     if (id == ChartEditorState.CHART_EDITOR_TOOLBOX_METADATA_LAYOUT)
     {
       var eventDataToolbox:Null<ChartEditorEventDataToolbox> = cast state.activeToolboxes.get(ChartEditorState.CHART_EDITOR_TOOLBOX_EVENT_DATA_LAYOUT);
-      if (eventDataToolbox != null) eventDataToolbox.refreshOptionLists();
+      if (eventDataToolbox != null && isToolboxOnScreen(eventDataToolbox)) eventDataToolbox.refreshOptionLists();
       refreshToolbox(state, ChartEditorState.CHART_EDITOR_TOOLBOX_TIMING_LAYOUT);
       var difficultyToolbox:Null<ChartEditorDifficultyToolbox> = cast state.activeToolboxes.get(ChartEditorState.CHART_EDITOR_TOOLBOX_DIFFICULTY_LAYOUT);
-      if (difficultyToolbox != null) difficultyToolbox.refreshDetails();
+      if (difficultyToolbox != null && isToolboxOnScreen(difficultyToolbox)) difficultyToolbox.refreshDetails();
     }
 
     var toolbox:Null<ChartEditorBaseToolbox> = cast state.activeToolboxes.get(id);
 
-    if (toolbox == null) return;
+    if (!isToolboxOnScreen(toolbox)) return;
 
     if (toolbox != null)
     {
@@ -223,12 +235,39 @@ class ChartEditorToolboxHandler
     }
   }
 
+  static var rememberedToolboxes:Array<String> = [];
+
   public static function rememberOpenToolboxes(state:ChartEditorState):Void
   {
+    rememberedToolboxes = [];
+    for (id => toolbox in state.activeToolboxes)
+    {
+      if (toolbox != null && !toolbox.hidden && isToolboxOnScreen(toolbox)) rememberedToolboxes.push(id);
+    }
   }
 
   public static function openRememberedToolboxes(state:ChartEditorState):Void
   {
+    var ids:Array<String> = rememberedToolboxes;
+    rememberedToolboxes = [];
+    for (id in ids)
+    {
+      var menuItem:Null<MenuCheckBox> = switch (id)
+      {
+        case ChartEditorState.CHART_EDITOR_TOOLBOX_DIFFICULTY_LAYOUT: state.menubarItemToggleToolboxDifficulty;
+        case ChartEditorState.CHART_EDITOR_TOOLBOX_METADATA_LAYOUT: state.menubarItemToggleToolboxMetadata;
+        case ChartEditorState.CHART_EDITOR_TOOLBOX_TIMING_LAYOUT: state.menubarItemToggleToolboxTiming;
+        case ChartEditorState.CHART_EDITOR_TOOLBOX_NOTE_DATA_LAYOUT: state.menubarItemToggleToolboxNoteData;
+        case ChartEditorState.CHART_EDITOR_TOOLBOX_EVENT_DATA_LAYOUT: state.menubarItemToggleToolboxEventData;
+        case ChartEditorState.CHART_EDITOR_TOOLBOX_PLAYER_PREVIEW_LAYOUT: state.menubarItemToggleToolboxPlayerPreview;
+        case ChartEditorState.CHART_EDITOR_TOOLBOX_OPPONENT_PREVIEW_LAYOUT: state.menubarItemToggleToolboxOpponentPreview;
+        default: null;
+      }
+      if (menuItem != null) menuItem.selected = true;
+      if (id == ChartEditorState.CHART_EDITOR_TOOLBOX_PLAYER_PREVIEW_LAYOUT) state.playerPreviewDirty = true;
+      if (id == ChartEditorState.CHART_EDITOR_TOOLBOX_OPPONENT_PREVIEW_LAYOUT) state.opponentPreviewDirty = true;
+      setToolboxState(state, id, true);
+    }
   }
 
   public static function hideAllToolboxes(state:ChartEditorState):Void
@@ -272,10 +311,8 @@ class ChartEditorToolboxHandler
         toolbox = buildToolboxMetadataLayout(state);
       case ChartEditorState.CHART_EDITOR_TOOLBOX_TIMING_LAYOUT:
         toolbox = ChartEditorTimingToolbox.build(state);
-      case ChartEditorState.CHART_EDITOR_TOOLBOX_OFFSETS_LAYOUT:
-        toolbox = ChartEditorOffsetsToolbox.build(state);
-      case ChartEditorState.CHART_EDITOR_TOOLBOX_FREEPLAY_LAYOUT:
-        toolbox = ChartEditorFreeplayToolbox.build(state);
+        toolbox.minResizeWidth = 290;
+        toolbox.minResizeHeight = 280;
       case ChartEditorState.CHART_EDITOR_TOOLBOX_PLAYER_PREVIEW_LAYOUT:
         toolbox = buildToolboxPlayerPreviewLayout(state);
       case ChartEditorState.CHART_EDITOR_TOOLBOX_OPPONENT_PREVIEW_LAYOUT:
@@ -293,6 +330,12 @@ class ChartEditorToolboxHandler
 
     // Make sure we can reuse the toolbox later.
     toolbox.destroyOnClose = false;
+
+    if (id != ChartEditorState.CHART_EDITOR_TOOLBOX_PLAYER_PREVIEW_LAYOUT && id != ChartEditorState.CHART_EDITOR_TOOLBOX_OPPONENT_PREVIEW_LAYOUT)
+    {
+      toolbox.renderCache = new funkin.ui.haxeui.ComponentRenderCache();
+    }
+    toolbox.resizable = true;
     state.activeToolboxes.set(id, toolbox);
 
     // Set the component above everything else when dragging.
@@ -374,33 +417,44 @@ class ChartEditorToolboxHandler
     if (theme == null) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesTheme component.';
     theme.onChange = _ -> if (state.preferencesListening) state.currentTheme = (theme.selectedIndex == 1) ? ChartEditorTheme.Dark : ChartEditorTheme.Light;
 
+    var gridAppearance:Null<DropDown> = toolbox.findComponent('preferencesGridAppearance', DropDown);
+    if (gridAppearance == null) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesGridAppearance component.';
+    gridAppearance.onChange = _ -> if (state.preferencesListening) state.setGridAppearance(gridAppearance.selectedIndex == 1 ? 'classic' : 'preview4');
+
     var noteKinds:Null<CheckBox> = toolbox.findComponent('preferencesNoteKindIndicators', CheckBox);
     if (noteKinds == null) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesNoteKindIndicators component.';
-    noteKinds.onClick = _ -> if (state.preferencesListening) state.showNoteKindIndicators = noteKinds.selected;
+    noteKinds.onChange = _ -> if (state.preferencesListening) state.showNoteKindIndicators = noteKinds.selected;
 
     var subtitles:Null<CheckBox> = toolbox.findComponent('preferencesSubtitles', CheckBox);
     if (subtitles == null) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesSubtitles component.';
-    subtitles.onClick = _ -> if (state.preferencesListening) state.showSubtitles = subtitles.selected;
+    subtitles.onChange = _ -> if (state.preferencesListening) state.showSubtitles = subtitles.selected;
 
     var beatLines:Null<CheckBox> = toolbox.findComponent('preferencesBeatLines', CheckBox);
     if (beatLines == null) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesBeatLines component.';
-    beatLines.onClick = _ -> if (state.preferencesListening) state.showBeatLines = beatLines.selected;
+    beatLines.onChange = _ -> if (state.preferencesListening) state.showBeatLines = beatLines.selected;
+
+    var beatShading:Null<CheckBox> = toolbox.findComponent('preferencesBeatShading', CheckBox);
+    if (beatShading == null) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesBeatShading component.';
+    beatShading.onChange = _ -> if (state.preferencesListening) state.showBeatShading = beatShading.selected;
 
     var snapLines:Null<CheckBox> = toolbox.findComponent('preferencesSnapLines', CheckBox);
     if (snapLines == null) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesSnapLines component.';
-    snapLines.onClick = _ -> if (state.preferencesListening) state.showSnapLines = snapLines.selected;
+    snapLines.onChange = _ -> if (state.preferencesListening) state.showSnapLines = snapLines.selected;
 
     var cursorLine:Null<CheckBox> = toolbox.findComponent('preferencesCursorLine', CheckBox);
     if (cursorLine == null) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesCursorLine component.';
-    cursorLine.onClick = _ -> if (state.preferencesListening) state.showCursorLine = cursorLine.selected;
+    cursorLine.onChange = _ -> if (state.preferencesListening) state.showCursorLine = cursorLine.selected;
 
     var constantScroll:Null<CheckBox> = toolbox.findComponent('preferencesConstantScroll', CheckBox);
     if (constantScroll == null) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesConstantScroll component.';
-    constantScroll.onClick = _ -> if (state.preferencesListening) state.constantScrollEnabled = constantScroll.selected;
+    constantScroll.onChange = _ -> if (state.preferencesListening) state.constantScrollEnabled = constantScroll.selected;
 
     var constantScrollSpeed:Null<Slider> = toolbox.findComponent('preferencesConstantScrollSpeed', Slider);
     var constantScrollSpeedLabel:Null<Label> = toolbox.findComponent('preferencesConstantScrollSpeedLabel', Label);
-    if (constantScrollSpeed == null || constantScrollSpeedLabel == null) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesConstantScrollSpeed components.';
+    if (
+      constantScrollSpeed == null
+      || constantScrollSpeedLabel == null
+    ) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesConstantScrollSpeed components.';
     constantScrollSpeed.onChange = _ ->
     {
       if (!state.preferencesListening) return;
@@ -411,7 +465,10 @@ class ChartEditorToolboxHandler
 
     var uiScale:Null<Slider> = toolbox.findComponent('preferencesUIScale', Slider);
     var uiScaleLabel:Null<Label> = toolbox.findComponent('preferencesUIScaleLabel', Label);
-    if (uiScale == null || uiScaleLabel == null) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesUIScale components.';
+    if (
+      uiScale == null
+      || uiScaleLabel == null
+    ) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesUIScale components.';
     uiScale.onChange = _ ->
     {
       if (!state.preferencesListening) return;
@@ -422,7 +479,10 @@ class ChartEditorToolboxHandler
 
     var backingOpacity:Null<Slider> = toolbox.findComponent('preferencesBackingOpacity', Slider);
     var backingOpacityLabel:Null<Label> = toolbox.findComponent('preferencesBackingOpacityLabel', Label);
-    if (backingOpacity == null || backingOpacityLabel == null) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesBackingOpacity components.';
+    if (
+      backingOpacity == null
+      || backingOpacityLabel == null
+    ) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesBackingOpacity components.';
     backingOpacity.onChange = _ ->
     {
       if (!state.preferencesListening) return;
@@ -444,14 +504,20 @@ class ChartEditorToolboxHandler
     if (waveformFilter == null) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesWaveformFilter component.';
     waveformFilter.onChange = _ -> if (state.preferencesListening) state.waveformFilter = switch (waveformFilter.selectedIndex)
     {
-      case 1: ChartEditorWaveformFilter.LowPass;
-      case 2: ChartEditorWaveformFilter.HighPass;
-      default: ChartEditorWaveformFilter.None;
+      case 1:
+        ChartEditorWaveformFilter.LowPass;
+      case 2:
+        ChartEditorWaveformFilter.HighPass;
+      default:
+        ChartEditorWaveformFilter.None;
     };
 
     var filterStrength:Null<Slider> = toolbox.findComponent('preferencesWaveformFilterStrength', Slider);
     var filterStrengthLabel:Null<Label> = toolbox.findComponent('preferencesWaveformFilterStrengthLabel', Label);
-    if (filterStrength == null || filterStrengthLabel == null) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesWaveformFilterStrength components.';
+    if (
+      filterStrength == null
+      || filterStrengthLabel == null
+    ) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesWaveformFilterStrength components.';
     filterStrength.onChange = _ ->
     {
       if (!state.preferencesListening) return;
@@ -464,19 +530,27 @@ class ChartEditorToolboxHandler
     if (liveInput == null) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesLiveInput component.';
     liveInput.onChange = _ -> if (state.preferencesListening) state.currentLiveInputStyle = switch (liveInput.selectedIndex)
     {
-      case 1: ChartEditorLiveInputStyle.NumberKeys;
-      case 2: ChartEditorLiveInputStyle.WASDKeys;
-      default: ChartEditorLiveInputStyle.None;
+      case 1:
+        ChartEditorLiveInputStyle.NumberKeys;
+      case 2:
+        ChartEditorLiveInputStyle.WASDKeys;
+      case 3:
+        ChartEditorLiveInputStyle.NumberKeysCondensed;
+      case 4:
+        ChartEditorLiveInputStyle.WASDKeysCondensed;
+      default:
+        ChartEditorLiveInputStyle.None;
     };
 
     var themeMusic:Null<CheckBox> = toolbox.findComponent('preferencesThemeMusic', CheckBox);
     if (themeMusic == null) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesThemeMusic component.';
-    themeMusic.onClick = _ -> if (state.preferencesListening) state.setThemeMusicEnabled(themeMusic.selected);
+    themeMusic.onChange = _ -> if (state.preferencesListening) state.setThemeMusicEnabled(themeMusic.selected);
 
     var stackThreshold:Null<DropDown> = toolbox.findComponent('preferencesStackThreshold', DropDown);
     if (stackThreshold == null) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesStackThreshold component.';
-    for (snap in STACK_THRESHOLD_SNAPS)
-      stackThreshold.dataSource.add({text: '1/$snap'});
+    for (snap in STACK_THRESHOLD_SNAPS) stackThreshold.dataSource.add({
+      text: '1/$snap'
+    });
     refreshStackThreshold(stackThreshold);
     stackThreshold.onChange = _ ->
     {
@@ -489,6 +563,48 @@ class ChartEditorToolboxHandler
     };
 
     bindCheckbox(toolbox, 'preferencesInstrumentalWaveform', value -> state.showInstrumentalWaveform = value);
+    bindCheckbox(toolbox, 'preferencesDoubleClickDelete', value ->
+    {
+      state.doubleClickDeleteEnabled = value;
+      state.lastGridClickTarget = null;
+      state.queuePreferenceSave();
+    });
+    final autoSave = toolbox.findComponent('preferencesAutoSaveMinutes', NumberStepper);
+    if (autoSave == null) throw 'Preferences layout is missing the auto-save interval';
+    autoSave.onChange = _ ->
+    {
+      final value = autoSave.pos;
+      if (!state.preferencesListening || value == null) return;
+      if (!Math.isFinite(value)) return;
+      funkin.save.Save.instance.chartEditorAutoSaveMinutes.value = Std.int(Math.max(1, Math.min(60, value)));
+      if (state.saveDataDirty) state.queueAutoSave();
+      state.queuePreferenceSave();
+    };
+    #if FEATURE_TOUCH_CONTROLS
+    final duration = toolbox.findComponent('preferencesLongPressDuration', NumberStepper);
+    if (duration == null) throw 'Preferences layout is missing the long-press duration';
+    duration.onChange = _ ->
+    {
+      final value = duration.pos;
+      if (!state.preferencesListening || value == null) return;
+      state.longPressDuration = luaslice.ui.ChartEditorTouchGesture.normalizeDuration(value);
+      state.queuePreferenceSave();
+    };
+    final dragDistance = toolbox.findComponent('preferencesTouchDragDistance', NumberStepper);
+    if (dragDistance == null) throw 'Preferences layout is missing the touch drag distance';
+    dragDistance.onChange = _ ->
+    {
+      final value = dragDistance.pos;
+      if (!state.preferencesListening || value == null) return;
+      state.touchDragDistance = luaslice.ui.ChartEditorTouchGesture.normalizeDragDistance(value);
+      state.queuePreferenceSave();
+    };
+    #else
+    final durationRow = toolbox.findComponent('preferencesLongPressRow');
+    final dragDistanceRow = toolbox.findComponent('preferencesDragDistanceRow');
+    if (durationRow != null) durationRow.hidden = true;
+    if (dragDistanceRow != null) dragDistanceRow.hidden = true;
+    #end
     bindCheckbox(toolbox, 'practiceModeCheckbox', value -> state.playtestPracticeMode = value);
     bindCheckbox(toolbox, 'playtestBotPlayCheckbox', value -> state.playtestBotPlayMode = value);
     bindCheckbox(toolbox, 'playtestShowResultsCheckbox', value -> state.playtestShowResults = value);
@@ -502,11 +618,12 @@ class ChartEditorToolboxHandler
   /**
    * The snaps offered by the note stack threshold dropdown, coarsest last.
    */
-  static final STACK_THRESHOLD_SNAPS:Array<Int> = {
-    var snaps:Array<Int> = ChartEditorState.SNAP_QUANTS.copy();
-    snaps.reverse();
-    snaps;
-  };
+  static final STACK_THRESHOLD_SNAPS:Array<Int> =
+    {
+      var snaps:Array<Int> = ChartEditorState.SNAP_QUANTS.copy();
+      snaps.reverse();
+      snaps;
+    };
 
   static function getPreferenceVolumeSliders(state:ChartEditorState):Array<Slider>
   {
@@ -522,7 +639,7 @@ class ChartEditorToolboxHandler
 
   static function capturePreferenceVolumes(state:ChartEditorState):Array<Float>
   {
-    return [for (slider in getPreferenceVolumeSliders(state)) slider.pos];
+    return[for (slider in getPreferenceVolumeSliders(state)) slider.pos];
   }
 
   /**
@@ -551,7 +668,7 @@ class ChartEditorToolboxHandler
   {
     var checkbox:Null<CheckBox> = toolbox.findComponent(id, CheckBox);
     if (checkbox == null) throw 'ChartEditorToolboxHandler.bindCheckbox() - Could not find ${id} component.';
-    checkbox.onClick = _ -> onChange(checkbox.selected);
+    checkbox.onChange = _ -> onChange(checkbox.selected);
   }
 
   static function setCheckbox(toolbox:CollapsibleDialog, id:String, value:Bool):Void
@@ -565,8 +682,20 @@ class ChartEditorToolboxHandler
    */
   static function refreshToolboxPreferences(state:ChartEditorState, toolbox:CollapsibleDialog):Void
   {
+    setCheckbox(toolbox, 'preferencesDoubleClickDelete', state.doubleClickDeleteEnabled);
+    final autoSave = toolbox.findComponent('preferencesAutoSaveMinutes', NumberStepper);
+    if (autoSave != null) autoSave.pos = funkin.save.Save.instance.chartEditorAutoSaveMinutes.value;
+    #if FEATURE_TOUCH_CONTROLS
+    final duration = toolbox.findComponent('preferencesLongPressDuration', NumberStepper);
+    final dragDistance = toolbox.findComponent('preferencesTouchDragDistance', NumberStepper);
+    if (duration != null) duration.pos = state.longPressDuration;
+    if (dragDistance != null) dragDistance.pos = state.touchDragDistance;
+    #end
     var theme:Null<DropDown> = toolbox.findComponent('preferencesTheme', DropDown);
     if (theme != null) theme.selectedIndex = (state.currentTheme == ChartEditorTheme.Dark) ? 1 : 0;
+
+    var gridAppearance:Null<DropDown> = toolbox.findComponent('preferencesGridAppearance', DropDown);
+    if (gridAppearance != null) gridAppearance.selectedIndex = state.gridAppearance == 'classic' ? 1 : 0;
 
     var noteKinds:Null<CheckBox> = toolbox.findComponent('preferencesNoteKindIndicators', CheckBox);
     if (noteKinds != null) noteKinds.selected = state.showNoteKindIndicators;
@@ -576,6 +705,9 @@ class ChartEditorToolboxHandler
 
     var beatLines:Null<CheckBox> = toolbox.findComponent('preferencesBeatLines', CheckBox);
     if (beatLines != null) beatLines.selected = state.showBeatLines;
+
+    var beatShading:Null<CheckBox> = toolbox.findComponent('preferencesBeatShading', CheckBox);
+    if (beatShading != null) beatShading.selected = state.showBeatShading;
 
     var snapLines:Null<CheckBox> = toolbox.findComponent('preferencesSnapLines', CheckBox);
     if (snapLines != null) snapLines.selected = state.showSnapLines;
@@ -607,9 +739,12 @@ class ChartEditorToolboxHandler
     var waveformFilter:Null<DropDown> = toolbox.findComponent('preferencesWaveformFilter', DropDown);
     if (waveformFilter != null) waveformFilter.selectedIndex = switch (state.waveformFilter)
     {
-      case ChartEditorWaveformFilter.LowPass: 1;
-      case ChartEditorWaveformFilter.HighPass: 2;
-      default: 0;
+      case ChartEditorWaveformFilter.LowPass:
+        1;
+      case ChartEditorWaveformFilter.HighPass:
+        2;
+      default:
+        0;
     };
 
     var strengthPercent:Int = Std.int(Math.round(state.waveformFilterStrength * 100));
@@ -621,9 +756,16 @@ class ChartEditorToolboxHandler
     var liveInput:Null<DropDown> = toolbox.findComponent('preferencesLiveInput', DropDown);
     if (liveInput != null) liveInput.selectedIndex = switch (state.currentLiveInputStyle)
     {
-      case ChartEditorLiveInputStyle.NumberKeys: 1;
-      case ChartEditorLiveInputStyle.WASDKeys: 2;
-      default: 0;
+      case ChartEditorLiveInputStyle.NumberKeys:
+        1;
+      case ChartEditorLiveInputStyle.WASDKeys:
+        2;
+      case ChartEditorLiveInputStyle.NumberKeysCondensed:
+        3;
+      case ChartEditorLiveInputStyle.WASDKeysCondensed:
+        4;
+      default:
+        0;
     };
 
     var themeMusic:Null<CheckBox> = toolbox.findComponent('preferencesThemeMusic', CheckBox);
@@ -657,6 +799,8 @@ class ChartEditorToolboxHandler
     var toolbox:ChartEditorBaseToolbox = ChartEditorDifficultyToolbox.build(state);
 
     if (toolbox == null) return null;
+    toolbox.minResizeWidth = 340;
+    toolbox.minResizeHeight = 260;
 
     return toolbox;
   }
@@ -666,6 +810,8 @@ class ChartEditorToolboxHandler
     var toolbox:ChartEditorBaseToolbox = ChartEditorMetadataToolbox.build(state);
 
     if (toolbox == null) return null;
+    toolbox.minResizeWidth = 320;
+    toolbox.minResizeHeight = 200;
 
     return toolbox;
   }
@@ -691,6 +837,10 @@ class ChartEditorToolboxHandler
     toolbox.x = 700;
     toolbox.y = 150;
     toolbox.dialogContent.padding = 0;
+    toolbox.minResizeWidth = 160;
+    toolbox.minResizeHeight = 160;
+    toolbox.keepAspectRatio = true;
+    addPreviewTransparencyToggle(toolbox);
 
     toolbox.onDialogClosed = function(event:DialogEvent)
     {
@@ -706,6 +856,38 @@ class ChartEditorToolboxHandler
     charPlayer.targetScale = 0.5;
 
     return toolbox;
+  }
+
+  /**
+   * The class name added to a preview toolbox when the user toggles the transparent background button.
+   * Used to style the transparent stuff with CSS.
+   */
+  public static final PREVIEW_TRANSPARENT_CLASS:String = 'preview-transparent-mode';
+
+  static function addPreviewTransparencyToggle(toolbox:CollapsibleDialog):Void
+  {
+    var toggle:Image = new Image();
+    toggle.id = 'previewTransparencyToggle';
+    toggle.styleNames = 'dialog-transparency-button';
+    toggle.tooltip = 'Transparent background';
+
+    toggle.registerEvent(MouseEvent.MOUSE_DOWN, event -> event.cancel());
+    toggle.registerEvent(MouseEvent.DBL_CLICK, event -> event.cancel());
+    toggle.onClick = function(_)
+    {
+      var transparent:Bool = !toolbox.hasClass(PREVIEW_TRANSPARENT_CLASS);
+      if (transparent)
+      {
+        toolbox.addClass(PREVIEW_TRANSPARENT_CLASS);
+        toggle.addClass('on');
+      }
+      else
+      {
+        toolbox.removeClass(PREVIEW_TRANSPARENT_CLASS);
+        toggle.removeClass('on');
+      }
+    };
+    toolbox.dialogTitle.addComponentAt(toggle, 1);
   }
 
   static function onShowToolboxPlayerPreview(state:ChartEditorState, toolbox:CollapsibleDialog):Void
@@ -728,6 +910,10 @@ class ChartEditorToolboxHandler
     toolbox.x = 200;
     toolbox.y = 150;
     toolbox.dialogContent.padding = 0;
+    toolbox.minResizeWidth = 160;
+    toolbox.minResizeHeight = 160;
+    toolbox.keepAspectRatio = true;
+    addPreviewTransparencyToggle(toolbox);
 
     toolbox.onDialogClosed = (event:DialogEvent) ->
     {

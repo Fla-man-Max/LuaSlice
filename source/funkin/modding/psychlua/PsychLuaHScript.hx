@@ -13,8 +13,11 @@ class PsychLuaHScript extends Iris
   public final owner:PsychLuaScript;
   public final origin:Null<String>;
   public var lastRunSucceeded(default, null):Bool = false;
+  public var isDisposed(get, never):Bool;
   var depth:Int = 0;
   var destroyRequested:Bool = false;
+
+  function get_isDisposed():Bool { return destroyRequested || interp == null; }
 
   public function new(owner:PsychLuaScript, ?origin:String)
   {
@@ -44,6 +47,7 @@ class PsychLuaHScript extends Iris
     set('FunkinSprite', funkin.graphics.FunkinSprite);
     set('FlxObject', flixel.FlxObject);
     set('FlxMath', flixel.math.FlxMath);
+    set('FlxColor', PsychLuaColor);
     set('FlxPoint', flixel.math.FlxPoint.FlxBasePoint);
     set('StringMap', haxe.ds.StringMap);
     set('IntMap', haxe.ds.IntMap);
@@ -68,13 +72,13 @@ class PsychLuaHScript extends Iris
     set('getModSetting', (tag:String, modName:String = null) -> PsychLuaAPI.modSetting(owner.root, tag, modName));
     set('createCallback', (name:String, callback:Dynamic) -> {
       if (!Reflect.isFunction(callback)) throw 'Callback must be a function: $name';
-      owner.register(name, callbackWrapper(name, callback));
+      owner.registerOwnedCallback(name, callbackWrapper(name, callback), this);
       PsychLuaAPI.names.set(name, true);
     });
     set('createGlobalCallback', (name:String, callback:Dynamic) -> {
       if (!Reflect.isFunction(callback)) throw 'Callback must be a function: $name';
       var wrapped = callbackWrapper(name, callback);
-      for (script in owner.host.scripts) if (!script.closed) script.register(name, wrapped);
+      owner.host.registerGlobalCallback(name, wrapped, owner, this);
       PsychLuaAPI.names.set(name, true);
     });
     set('debugPrint', (message:Dynamic) -> owner.host.report(Std.string(message)));
@@ -104,7 +108,10 @@ class PsychLuaHScript extends Iris
 
   override public function destroy():Void
   {
+    if (destroyRequested) return;
     destroyRequested = true;
+    owner.host.releaseHScriptCallbacks(this);
+    owner.releaseHScriptCallbacks(this);
     if (depth == 0) super.destroy();
   }
 

@@ -81,7 +81,7 @@ class ChartEditorLuaSliceHandler
     if (!state.vortexEnabled || state.gridTiledSprite == null) return;
 
     final songPosition:Float = Conductor.instance.songPosition + Conductor.instance.instrumentalOffset;
-    final lineY:Float = state.transformChartY(ChartEditorState.GRID_INITIAL_Y_POS + state.playheadPositionInPixels, 0);
+    final lineY:Float = state.gridToScreenY(state.scrollPositionInPixels + state.playheadPositionInPixels);
 
     for (column in 0...state.vortexReceptors.members.length)
     {
@@ -89,8 +89,21 @@ class ChartEditorLuaSliceHandler
       if (receptor == null) continue;
 
       receptor.x = state.gridTiledSprite.x + column * ChartEditorState.GRID_SIZE + (ChartEditorState.GRID_SIZE - receptor.width) * 0.5;
-      receptor.y = state.isViewDownscroll ? lineY - receptor.height : lineY;
+      receptor.y = lineY - receptor.height * 0.5;
       receptor.active = true;
+
+      final playing:Bool = state.audioInstTrack != null && state.audioInstTrack.playing;
+      if (!playing || state.vortexConfirmUntil[column] - songPosition > 30000)
+      {
+        if (state.vortexConfirmUntil[column] > 0 || state.vortexHoldUntil[column] > 0 || receptor.getCurrentAnimation() != 'static')
+        {
+          state.vortexConfirmUntil[column] = 0;
+          state.vortexHoldUntil[column] = 0;
+          receptor.hitHeld = false;
+          receptor.playStatic();
+        }
+        continue;
+      }
 
       if (state.vortexHoldUntil[column] > songPosition)
       {
@@ -120,6 +133,7 @@ class ChartEditorLuaSliceHandler
     state.vortexConfirmUntil[column] = Math.max(state.vortexConfirmUntil[column], noteEndTime);
     if (noteData.length > 0) state.vortexHoldUntil[column] = Math.max(state.vortexHoldUntil[column], noteEndTime);
     receptor.playConfirm();
+    receptor.hitHeld = false;
   }
 
   public static function queuePreferenceSave(state:ChartEditorState):Void
@@ -196,7 +210,7 @@ class ChartEditorLuaSliceHandler
       && state.scrollAnchorScreenPos == null && Math.abs((state.currentScrollEase ?? state.scrollPositionInPixels) - state.scrollPositionInPixels) < 1
       && Math.abs(state.touchScrollPosition - state.scrollPositionInPixels) < 1 && Math.abs(state.touchPlayheadPosition - state.playheadPositionInPixels) < 1;
     if (finger?.justPressed == true && eligible) ChartEditorToolboxHandler.clearHaxeUIFocus();
-    var action = state.touchGesture.step(finger?.touchPointID, finger?.justPressed ?? false, x, y, count, elapsed, eligible, state.longPressDuration);
+    var action = state.touchGesture.step(finger?.touchPointID, finger?.justPressed ?? false, x, y, count, elapsed, eligible, state.longPressDuration, state.touchDragDistance);
     switch (action)
     {
       case OpenMenu:

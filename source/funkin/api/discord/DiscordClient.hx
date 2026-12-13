@@ -17,7 +17,7 @@ class DiscordClient
 {
   @:envField({warnIfMissing: false})
   static final DISCORD_CLIENT_ID:Null<String>;
-  static final APPLICATION_ID:String = DISCORD_CLIENT_ID == null || DISCORD_CLIENT_ID == '' ? '1536073548047851570' : DISCORD_CLIENT_ID;
+  static final APPLICATION_ID:String = DISCORD_CLIENT_ID == null || DISCORD_CLIENT_ID == '' ? '1520873146100486195' : DISCORD_CLIENT_ID;
 
   /**
    * The current instance of the singleton Discord client.
@@ -67,6 +67,36 @@ class DiscordClient
     }
 
     createDaemon();
+    FlxG.signals.postStateSwitch.add(onStateSwitch);
+  }
+
+  static final SCREEN_NAMES:Map<String, String> = [
+    'funkin.ui.debug.anim.DebugBoundingState' => 'Animation Editor',
+    'funkin.ui.debug.cameraeditor.CameraEditorState' => 'Camera Editor',
+    'funkin.ui.debug.charselect.CharSelectEditorState' => 'Character Select Editor',
+    'funkin.ui.debug.dialogue.DialogueEditorState' => 'Dialogue Editor',
+    'funkin.ui.debug.dialogue.ConversationDebugState' => 'Testing a Dialogue',
+    'funkin.ui.debug.notestyle.NoteStyleEditorState' => 'Note Style Editor',
+    'funkin.ui.debug.shader.ShaderEditorState' => 'Shader Editor',
+    'funkin.ui.debug.hud.HudEditorState' => 'HUD Editor',
+    'funkin.ui.debug.stageeditor.StageEditorState' => 'Stage Editor',
+    'funkin.ui.debug.modchart.ModchartEditorState' => 'Modchart Editor',
+    'funkin.ui.debug.playtest.ChartPlaytestMenu' => 'Chart Playtest',
+    'funkin.ui.debug.DebugMenuState' => 'Debug Menu',
+    'funkin.ui.options.OptionsState' => 'In the Options',
+    'funkin.ui.credits.CreditsState' => 'Reading the Credits',
+    'funkin.ui.title.TitleState' => 'Title Screen',
+    'funkin.play.ResultState' => 'Looking at the Results',
+    'luaslice.online.OnlineLobbyState' => 'Online Lobby'
+  ];
+
+  function onStateSwitch():Void
+  {
+    if (FlxG.state == null) return;
+    var name:Null<String> = SCREEN_NAMES.get(Type.getClassName(Type.getClass(FlxG.state)));
+    if (name == null) return;
+    var text:String = name;
+    setPresence({state: text, details: null});
   }
 
   /**
@@ -114,7 +144,7 @@ class DiscordClient
     presence.type = DiscordActivityType_Playing;
 
     // Text when hovering over the large image. We just leave this as the game name.
-    presence.largeImageText = "Friday Night Funkin'";
+    presence.largeImageText = "LuaSlice Engine";
 
     // State should be generally what the person is doing, like "In the Menus" or "Pico (Pico Mix) [Freeplay Hard]"
     presence.state = cast(params.state, Null<String>) ?? "";
@@ -140,14 +170,9 @@ class DiscordClient
     // presence.endTimestamp = time + 30;
 
     final button1:DiscordButton = new DiscordButton();
-    button1.label = "Play on Web";
-    button1.url = Constants.URL_NEWGROUNDS;
+    button1.label = "Get LuaSlice Engine";
+    button1.url = "https://gamebanana.com/tools/23050";
     presence.buttons[0] = button1;
-
-    final button2:DiscordButton = new DiscordButton();
-    button2.label = "Download";
-    button2.url = Constants.URL_ITCH;
-    presence.buttons[1] = button2;
 
     Discord.UpdatePresence(cpp.RawConstPointer.addressOf(presence));
   }

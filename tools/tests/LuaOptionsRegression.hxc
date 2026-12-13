@@ -1,0 +1,39 @@
+import flixel.FlxG;
+import funkin.modding.module.Module;
+import funkin.ui.options.OptionsState;
+import funkin.save.Save;
+
+class LuaOptionsRegression extends Module
+{
+  var phase = 0;
+  var elapsed = 0.0;
+  public function new() { super('lua-options-regression', 500); }
+  override function onUpdate(event)
+  {
+    elapsed += event.elapsed;
+    if (phase == 0 && elapsed > 2)
+    {
+      phase = 1; elapsed = 0; FlxG.autoPause = false;
+      FlxG.switchState(() -> new OptionsState());
+    }
+    else if (phase == 1 && elapsed > 1 && Std.isOfType(FlxG.state, OptionsState))
+    {
+      phase = 2;
+      var codex = FlxG.state.optionsCodex;
+      var page = codex.pages.get('lua-regression');
+      if (page == null || page.items.length != 3) throw 'Lua Options page did not create its three native controls';
+      var root = codex.pages.get('options');
+      var item = root.items.getItem('Lua Test');
+      if (item == null) throw 'Lua Options page was not added to the actual Options menu';
+      item.callback();
+      if (codex.currentName != 'lua-regression') throw 'Lua Options menu item did not open the registered page';
+      page.items.getItem('Test Toggle').callback();
+      Save.load(true);
+      if (Save.instance.getModOptions('LuaSliceLuaOptions').testToggle != true) throw 'Lua checkbox did not persist';
+      page.items.getItem('Test Toggle').callback();
+      Save.load(true);
+      if (Save.instance.getModOptions('LuaSliceLuaOptions').testToggle != false) throw 'Second Lua checkbox write did not persist';
+      trace('LUA_OPTIONS_NATIVE_OK');
+    }
+  }
+}

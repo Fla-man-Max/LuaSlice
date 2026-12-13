@@ -6,6 +6,7 @@ import funkin.play.event.SongEvent;
 import funkin.ui.debug.cameraeditor.components.BaseEventContainer;
 import funkin.ui.debug.cameraeditor.components.EditorContainer;
 import funkin.ui.debug.cameraeditor.components.FocusCameraContainer;
+import funkin.ui.debug.cameraeditor.components.CustomEventContainer;
 import funkin.ui.debug.cameraeditor.components.PlayAnimationContainer;
 import funkin.ui.debug.cameraeditor.components.SharedPropertiesContainer;
 import funkin.ui.debug.cameraeditor.components.ZoomCameraContainer;
@@ -65,6 +66,7 @@ class CameraEditorPropertiesPanelHandler
     registerContainer('FocusCamera', FocusCameraContainer);
     registerContainer('ZoomCamera', ZoomCameraContainer);
     registerContainer('PlayAnimation', PlayAnimationContainer);
+    registerContainer('CustomEvent', CustomEventContainer);
     registerContainer(SHARED_KIND, SharedPropertiesContainer);
   }
 
@@ -274,6 +276,15 @@ class CameraEditorPropertiesPanelHandler
   {
     var event:Null<SongEvent> = SongEventRegistry.getEvent(eventKind);
     return event != null ? event.getTitle() : eventKind;
+  }
+
+  /**
+   * Perform cleanup to ensure no HaxeUI elements remain when leaving the state.
+   */
+  public static function cleanup():Void
+  {
+    builtFor = null;
+    builtContainers.clear();
   }
 }
 #end

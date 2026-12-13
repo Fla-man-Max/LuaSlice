@@ -27,6 +27,9 @@ import funkin.util.TouchUtil;
 import funkin.util.SwipeUtil;
 #end
 import funkin.util.HapticUtil;
+import lime.ui.WindowVSyncMode;
+import funkin.util.WindowUtil;
+import funkin.util.WindowUtil.NVIDIAReflex;
 
 class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
 {
@@ -35,9 +38,15 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
   var preferenceDesc:Array<String> = [];
   var itemDesc:FlxText;
   var itemDescBox:FunkinSprite;
+  var descBoxShader:Null<funkin.graphics.shaders.DescriptionBoxShader>;
   var menuCamera:FlxCamera;
   var hudCamera:FlxCamera;
   var camFollow:FlxObject;
+  var rows:Map<TextMenuItem, PrefRow> = new Map();
+  var sections:Array<TextMenuItem> = [];
+  var sectionNames:Array<String> = [];
+  var currentSection:Null<TextMenuItem> = null;
+  var openSection:Null<TextMenuItem> = null;
   #if FEATURE_TOUCH_CONTROLS
   var backButton:FunkinBackButton;
   #end
@@ -68,6 +77,7 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     itemDesc.cameras = [hudCamera];
 
     createPrefItems();
+    layoutRows(true);
     createPrefDescription();
 
     camFollow = new FlxObject(FlxG.width / 2, 0, 140, 70);
@@ -80,6 +90,7 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     items.onChange.add(function(selected)
     {
       itemDesc.text = preferenceDesc[items.selectedIndex];
+      layoutDescription();
     });
 
     #if FEATURE_TOUCH_CONTROLS
@@ -100,118 +111,110 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     itemDesc.setFormat(funkin.assets.Paths.font('ui/fonts/VCR OSD Mono'), 32, FlxColor.WHITE, FlxTextAlign.CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
     itemDesc.borderSize = 3;
 
-    // Update the text.
-    itemDesc.text = preferenceDesc[items.selectedIndex];
-    itemDesc.screenCenter();
-    itemDesc.y += 270;
+    descBoxShader = new funkin.graphics.shaders.DescriptionBoxShader();
+    itemDescBox.shader = descBoxShader;
 
-    // Create the box around the text.
-    itemDescBox.setPosition(itemDesc.x - 10, itemDesc.y - 10);
-    itemDescBox.setGraphicSize(Std.int(itemDesc.width + 20), Std.int(itemDesc.height + 25));
+    itemDesc.text = preferenceDesc[items.selectedIndex];
+    layoutDescription();
+  }
+
+  function layoutDescription():Void
+  {
+    final padX:Float = 40;
+    final padY:Float = 14;
+    itemDesc.fieldWidth = FlxG.width - padX * 2;
+    itemDesc.x = padX;
+
+    final boxHeight:Float = itemDesc.height + padY * 2 + 36;
+    if (descBoxShader != null) descBoxShader.heightPixels = boxHeight;
+    itemDescBox.setGraphicSize(FlxG.width, Std.int(boxHeight));
     itemDescBox.updateHitbox();
+    itemDescBox.setPosition(0, FlxG.height - 53 - boxHeight);
+    itemDesc.y = itemDescBox.y + padY + 18;
   }
 
   /**
    * Create the menu items for each of the preferences.
    */
-  function createPrefItems():Void
+  function createPrefItems():Void {}
+
+  function createSection(name:String, desc:String):Void
   {
-    #if FEATURE_NAUGHTYNESS
-    createPrefItemCheckbox('Naughtyness', 'When enabled, raunchy content (such as swearing, etc.) is displayed.', function(value:Bool):Void
-    {
-      Preferences.naughtyness = value;
-    }, Preferences.naughtyness);
-    #end
-    createPrefItemCheckbox('Downscroll', 'When enabled, notes move downwards toward the strumline at the bottom of the screen.', function(value:Bool):Void
-    {
-      Preferences.downscroll = value;
-    }, Preferences.downscroll
-      #if (FEATURE_TOUCH_CONTROLS && !android)
-      , ControlsHandler.hasExternalInputDevice || Preferences.controlsScheme != FunkinHitboxControlSchemes.Arrows
-      #end
-    );
-    #if !mobile
-    createPrefItemCheckbox('Middlescroll', 'When enabled, your notes are centered and the opponent notes are faded to the sides.', function(value:Bool):Void
-    {
-      Preferences.middleScroll = value;
-    }, Preferences.middleScroll);
-    #end
-    createPrefItemCheckbox('Motion Blur', 'If enabled, scrolling notes have motion blur.\nWARNING: This can cause eye strain or motion sickness.',
-      function(value:Bool):Void
-      {
-        Preferences.motionBlur = value;
-      }, Preferences.motionBlur);
-    createPrefItemPercentage('Strumline Background', 'Show a semi-transparent background behind the strumline.', function(value:Int):Void
-    {
-      Preferences.strumlineBackgroundOpacity = value;
-    }, Preferences.strumlineBackgroundOpacity);
-    #if android
-    createPrefItemCheckbox('Touch Cursor', 'Show an indicator where you touch the screen.', function(value:Bool):Void
-    {
-      Preferences.touchCursor = value;
-    }, Preferences.touchCursor);
-    #end
-    #if FEATURE_HAPTICS
-    createPrefItemEnum('Haptics', 'When enabled, the game plays haptic feedback effects.', [
-      "All" => HapticsMode.ALL,
-      "Notes Only" => HapticsMode.NOTES_ONLY,
-      "None" => HapticsMode.NONE,
-    ], function(key:String, value:HapticsMode):Void
-    {
-      Preferences.hapticsMode = value;
-    }, switch (Preferences.hapticsMode)
-      {
-        case HapticsMode.NOTES_ONLY:
-          "Notes Only";
-        case HapticsMode.NONE:
-          "None";
-        default:
-          "All";
-      });
-    createPrefItemNumber('Haptics Intensity', 'Intensity multiplier for all haptic feedback effects.', function(value:Float)
-    {
-      Preferences.hapticsIntensityMultiplier = value;
-    }, null, Preferences.hapticsIntensityMultiplier, 0.1, 5, 0.1, 1);
-    #end
+    currentSection = null;
+    var header:TextMenuItem = null;
+    header = items.createItem(0, (120 * items.length) + 30, '$name >', AtlasFont.BOLD, function() toggleSection(header), true);
+    header.cameras = [menuCamera];
+    preferenceDesc.push(desc);
+    trackRow(header, null);
+    sections.push(header);
+    sectionNames.push(name);
+    currentSection = header;
+  }
 
-    #if !mobile
-    createPrefItemCheckbox('Pause on Unfocus', 'When enabled, the game automatically pauses when losing focus.', function(value:Bool):Void
-    {
-      Preferences.autoPause = value;
-    }, Preferences.autoPause);
-    createPrefItemCheckbox('Launch in Fullscreen', 'When enabled, the game automatically starts up in fullscreen mode.', function(value:Bool):Void
-    {
-      Preferences.autoFullscreen = value;
-    }, Preferences.autoFullscreen);
-    #end
+  function endSection():Void
+  {
+    currentSection = null;
+  }
 
+  function toggleSection(header:TextMenuItem):Void
+  {
+    openSection = openSection == header ? null : header;
+    for (i => section in sections)
+      section.atlasText.text = sectionNames[i] + (section == openSection ? ' ↓' : ' >');
+    funkin.audio.FunkinSound.playOnce(funkin.assets.Paths.sound('ui/main-menu/scroll-menu').toFlxSoundAsset(), 0.4);
+    layoutRows(false);
+  }
 
-    #if FEATURE_SCREENSHOTS
-    createPrefItemCheckbox('Hide Mouse', 'When enabled, the mouse is hidden while taking a screenshot.', function(value:Bool):Void
-    {
-      Preferences.shouldHideMouse = value;
-    }, Preferences.shouldHideMouse);
-    createPrefItemCheckbox('Fancy Preview', 'When enabled, a preview is shown after taking a screenshot.', function(value:Bool):Void
-    {
-      Preferences.fancyPreview = value;
-    }, Preferences.fancyPreview);
-    createPrefItemCheckbox('Preview on Save', 'When enabled, the preview is only shown after a screenshot is saved.', function(value:Bool):Void
-    {
-      Preferences.previewOnSave = value;
-    }, Preferences.previewOnSave);
-    #end
+  function trackRow(item:TextMenuItem, extra:Null<FlxSprite>):Void
+  {
+    rows.set(item, {
+      extra: extra,
+      extraDy: extra == null ? 0 : extra.y - item.y,
+      section: currentSection,
+      available: item.available,
+      targetY: item.y
+    });
+  }
 
-    #if FEATURE_DISCORD_RPC
-    createPrefItemCheckbox('Discord RPC', 'Toggles Discord RPC.', function(value:Bool):Void
+  function layoutRows(instant:Bool):Void
+  {
+    if (sections.length == 0) return;
+    var nextY:Float = 30;
+    for (item in items.members)
     {
-      Preferences.enabledDiscordRPC = value;
-    }, Preferences.enabledDiscordRPC);
-    #end
+      var row:Null<PrefRow> = rows.get(item);
+      if (row == null) continue;
+      var shown:Bool = row.section == null || row.section == openSection;
+      if (shown && !item.visible && row.section != null) item.y = row.section.y;
+      item.visible = shown;
+      item.available = shown && row.available;
+      if (row.extra != null) row.extra.visible = shown;
+      row.targetY = nextY;
+      if (instant) item.y = nextY;
+      if (shown) nextY += 120;
+    }
+  }
+
+  function updateRows(elapsed:Float):Void
+  {
+    if (sections.length == 0) return;
+    var lerp:Float = Math.min(1, elapsed * 14);
+    for (item in items.members)
+    {
+      var row:Null<PrefRow> = rows.get(item);
+      if (row == null) continue;
+      item.y += (row.targetY - item.y) * lerp;
+      if (row.extra != null) row.extra.y = item.y + row.extraDy;
+    }
   }
 
   override function update(elapsed:Float):Void
   {
     super.update(elapsed);
+
+    if (descBoxShader != null) descBoxShader.seconds += elapsed;
+
+    updateRows(elapsed);
 
     // Positions the camera to the selected item.
     if (items != null) camFollow.y = items.selectedItem.y;
@@ -283,6 +286,7 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     checkbox.cameras = [menuCamera];
     preferenceItems.add(checkbox);
     preferenceDesc.push(prefDesc);
+    trackRow(item, checkbox);
   }
 
   /**
@@ -312,6 +316,7 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     items.addItem(prefName, item);
     preferenceItems.add(item.lefthandText);
     preferenceDesc.push(prefDesc);
+    trackRow(item, item.lefthandText);
   }
 
   /**
@@ -338,6 +343,7 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     items.addItem(prefName, item);
     preferenceItems.add(item.lefthandText);
     preferenceDesc.push(prefDesc);
+    trackRow(item, item.lefthandText);
   }
 
   /**
@@ -346,14 +352,16 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
    * @param onChange Gets called every time the player changes the value; use this to apply the value
    * @param defaultValue The value that is loaded in when the pref item is created (usually your Preferences.settingVariable)
    */
-  function createPrefItemEnum<T>(prefName:String, prefDesc:String, values:Map<String, T>, onChange:String->T->Void, defaultKey:String):Void
+  function createPrefItemEnum<T>(prefName:String, prefDesc:String, values:Map<String, T>, onChange:String->T->Void, defaultKey:String, ?order:Array<String>):Void
   {
-    var item = new EnumPreferenceItem<T>(funkin.ui.FullScreenScaleMode.gameNotchSize.x, (120 * items.length) + 30, prefName, values, defaultKey, onChange);
+    var item = new EnumPreferenceItem<T>(funkin.ui.FullScreenScaleMode.gameNotchSize.x, (120 * items.length) + 30, prefName, values, defaultKey, onChange,
+      order);
     item.cameras = [menuCamera];
     item.lefthandText.cameras = [menuCamera];
     items.addItem(prefName, item);
     preferenceItems.add(item.lefthandText);
     preferenceDesc.push(prefDesc);
+    trackRow(item, item.lefthandText);
   }
 
   override function exit():Void
@@ -362,4 +370,13 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     menuCamera.snapToTarget();
     super.exit();
   }
+}
+
+typedef PrefRow =
+{
+  var extra:Null<FlxSprite>;
+  var extraDy:Float;
+  var section:Null<TextMenuItem>;
+  var available:Bool;
+  var targetY:Float;
 }

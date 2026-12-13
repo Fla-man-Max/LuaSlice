@@ -1,0 +1,4 @@
+function onCreate()
+    assert(lateGlobalContract(41) == 42, 'A global callback did not reach this later script')
+    setVar('lateContractCount', (getVar('lateContractCount') or 0) + 1)
+end

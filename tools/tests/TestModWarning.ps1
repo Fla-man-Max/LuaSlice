@@ -1,4 +1,4 @@
-param([ValidateSet('all', 'flagged', 'booleanFlagged', 'unflagged', 'booleanUnflagged', 'numeric', 'missing', 'malformed')][string] $Mode = 'all')
+param([ValidateSet('all', 'flagged', 'booleanFlagged', 'unflagged', 'booleanUnflagged', 'numeric', 'missing', 'malformed', 'runtimeFlagged')][string] $Mode = 'all', [switch] $Acknowledge)
 $ErrorActionPreference = 'Stop'
 $taskSource = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
 $taskWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
@@ -21,6 +21,12 @@ foreach ($taskMode in $taskModes) {
     Get-ChildItem -LiteralPath $taskBin -File | Where-Object { $_.Extension -in @('.dll', '.ndll', '.so') -or $_.Name -eq $taskExecutable } | Copy-Item -Destination $taskRuntime
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'psych-lua/psych-test.marker') -Destination $taskRuntime
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'psych-lua/PhotosensitivityWarningFixture.hxc') -Destination (Join-Path $taskMod 'scripts')
+    if ($Mode -eq 'runtimeFlagged') { Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'RuntimeWarningReloadRegression.hxc') -Destination (Join-Path $taskMod 'scripts') }
+    $taskSong = Join-Path $taskMod 'gameplay/songs/warning-probe'
+    New-Item -ItemType Directory -Path $taskSong -Force | Out-Null
+    foreach ($taskKind in @('metadata', 'chart')) {
+        Copy-Item -LiteralPath (Join-Path $taskSource "assets/gameplay/songs/tutorial/tutorial-$taskKind.json") -Destination (Join-Path $taskSong "warning-probe-$taskKind.json")
+    }
     $taskMetadata = @{
         title = 'Photosensitivity Warning Fixture'; description = 'Isolated warning gate regression test'; id = 'psych-lua-test'
         contributors = @(@{name = 'LuaSlice tests'}); api_version = '0.8.6'; mod_version = '1.0.0'; license = 'Apache-2.0'
@@ -37,7 +43,7 @@ foreach ($taskMode in $taskModes) {
     if ($taskWindows) { $taskWindowOptions.WindowStyle = 'Hidden' }
     $taskProcess = Start-Process @taskWindowOptions -FilePath (Join-Path $taskRuntime $taskExecutable) -ArgumentList '--lua-test' -WorkingDirectory $taskRuntime -RedirectStandardOutput $taskStdout -RedirectStandardError (Join-Path $taskRuntime 'stderr.log') -PassThru
     try {
-        $taskDeadline = (Get-Date).AddSeconds(60)
+        $taskDeadline = (Get-Date).AddSeconds($(if ($Acknowledge) { 180 } else { 60 }))
         $taskWarningAt = $null
         $taskPassed = $false
         while ((Get-Date) -lt $taskDeadline) {
@@ -48,10 +54,17 @@ foreach ($taskMode in $taskModes) {
             if ($taskOutput -match 'Fatal Uncaught|Null Object Reference|Loading failed:|Error while executing function') { throw "$taskMode startup error. Logs: $taskRuntime" }
             $taskHasModule = $taskOutput -match 'MOD_WARNING_FIXTURE.*INITIALIZED'
             $taskHasWarning = $taskOutput -match 'MOD WARNING.*Waiting for acknowledgment'
-            if ($taskMode -in @('flagged', 'booleanFlagged')) {
-                if ($taskHasModule) { throw "Flagged mod initialized before acknowledgment. Logs: $taskRuntime" }
+            $taskAcknowledged = $taskOutput -match 'MOD WARNING.*Acknowledged;'
+            if ($taskMode -in @('flagged', 'booleanFlagged', 'runtimeFlagged')) {
+                if ($Acknowledge -and $taskAcknowledged) {
+                    $taskAfterAcknowledgment = $taskOutput.Substring($taskOutput.LastIndexOf('Acknowledged;'))
+                    if ($taskAfterAcknowledgment -match 'MOD_WARNING_FIXTURE.*CREATE_READY') { $taskPassed = $true; break }
+                    continue
+                }
+                if ($taskMode -ne 'runtimeFlagged' -and $taskHasModule) { throw "Flagged mod initialized before acknowledgment. Logs: $taskRuntime" }
+                if ($taskMode -eq 'runtimeFlagged' -and $taskOutput -match 'RUNTIME_WARNING_RELOAD_STARTED' -and $taskOutput -match 'Transitioning to title state' -and -not $taskHasWarning) { throw "Runtime mod reload bypassed the warning. Logs: $taskRuntime" }
                 if ($taskHasWarning -and $null -eq $taskWarningAt) { $taskWarningAt = Get-Date }
-                if ($null -ne $taskWarningAt -and ((Get-Date) - $taskWarningAt).TotalSeconds -ge 3) {
+                if (-not $Acknowledge -and $null -ne $taskWarningAt -and ((Get-Date) - $taskWarningAt).TotalSeconds -ge 3) {
                     $taskPassed = $true
                     break
                 }

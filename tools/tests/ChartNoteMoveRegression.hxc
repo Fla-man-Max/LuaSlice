@@ -1,0 +1,101 @@
+import flixel.FlxG;
+import funkin.modding.module.Module;
+import funkin.ui.debug.charting.ChartEditorState;
+import funkin.ui.debug.charting.commands.notes.MoveNotesCommand;
+import funkin.ui.debug.charting.commands.items.MoveItemsCommand;
+import funkin.ui.debug.charting.commands.items.PasteItemsCommand;
+import funkin.data.song.SongData.SongNoteData;
+import funkin.data.song.SongData.SongEventData;
+import funkin.data.song.SongData.NoteParamData;
+
+class ChartNoteMoveRegression extends Module
+{
+  var elapsed = 0.0;
+  var phase = 0;
+  public function new() { super('chart-note-move-regression', 500); }
+  override function onUpdate(event)
+  {
+    elapsed += event.elapsed;
+    if (phase == 0 && elapsed > 2)
+    {
+      phase = 1;
+      elapsed = 0;
+      FlxG.autoPause = false;
+      FlxG.switchState(() -> new ChartEditorState({loadFromTemplate: 'tutorial'}));
+    }
+    else if (phase == 1 && elapsed > 2 && Std.isOfType(FlxG.state, ChartEditorState))
+    {
+      phase = 2;
+      var editor = FlxG.state;
+      var original = new SongNoteData(1000, 0, 250, 'play-animation', [new NoteParamData('animation', 'hey')]);
+      editor.currentSongChartNoteData.push(original);
+      var before = editor.currentSongChartNoteData.length;
+      var pastedMove = new PasteItemsCommand(2000);
+      pastedMove.currentClipboard = {valid: true, notes: [new SongNoteData(0, 0, 0, 'play-animation', [new NoteParamData('animation', 'hey')])], events: []};
+      editor.performCommand(pastedMove);
+      editor.performCommand(new MoveNotesCommand(editor.currentNoteSelection, 100, 0));
+      editor.undoLastCommand();
+      editor.undoLastCommand();
+      editor.redoLastCommand();
+      editor.redoLastCommand();
+      if (editor.currentSongChartNoteData.length != before + 1 || editor.currentNoteSelection[0].time != 2100)
+        throw 'Paste then drag redo duplicated the pasted note';
+      editor.undoLastCommand();
+      editor.undoLastCommand();
+      var command = new MoveNotesCommand([original], 100, 0);
+      command.execute(editor);
+      if (editor.currentSongChartNoteData.length != before) throw 'Moving one note duplicated the original chart data';
+      if (editor.currentNoteSelection[0].time != 1100) throw 'Moved note did not reach the requested time';
+      if (editor.currentNoteSelection[0].params[0].value != 'hey') throw 'Moving a note lost its animation parameters';
+      command.undo(editor);
+      if (editor.currentSongChartNoteData.length != before || editor.currentNoteSelection[0].time != 1000)
+        throw 'Undo did not restore exactly one original note';
+      command.execute(editor);
+      if (editor.currentSongChartNoteData.length != before || editor.currentNoteSelection[0].time != 1100)
+        throw 'Redo duplicated notes or lost the target position';
+      command.undo(editor);
+      var focus = new SongEventData(1000, 'FocusCamera', {char: 0});
+      var firstDrag = new MoveNotesCommand([original], 100, 0);
+      editor.performCommand(firstDrag);
+      editor.performCommand(new MoveNotesCommand(editor.currentNoteSelection, 100, 0));
+      editor.undoLastCommand();
+      editor.undoLastCommand();
+      editor.redoLastCommand();
+      editor.redoLastCommand();
+      if (editor.currentSongChartNoteData.length != before || editor.currentNoteSelection[0].time != 1200)
+        throw 'Chained note drag redo duplicated intermediate notes';
+      editor.undoLastCommand();
+      editor.undoLastCommand();
+      editor.currentSongChartEventData.push(focus);
+      var eventsBefore = editor.currentSongChartEventData.length;
+      var mixed = new MoveItemsCommand([original], [focus], 200, 0);
+      mixed.execute(editor);
+      if (editor.currentSongChartNoteData.length != before || editor.currentSongChartEventData.length != eventsBefore)
+        throw 'Mixed move duplicated chart data';
+      if (editor.currentNoteSelection[0].time != 1200 || editor.currentEventSelection[0].time != 1200)
+        throw 'Mixed move did not keep notes and events aligned';
+      mixed.undo(editor);
+      if (editor.currentSongChartNoteData.length != before || editor.currentSongChartEventData.length != eventsBefore)
+        throw 'Undo mixed move changed item counts';
+      editor.performCommand(new MoveItemsCommand([original], [focus], 100, 0));
+      editor.performCommand(new MoveItemsCommand(editor.currentNoteSelection, editor.currentEventSelection, 100, 0));
+      editor.undoLastCommand();
+      editor.undoLastCommand();
+      editor.redoLastCommand();
+      editor.redoLastCommand();
+      if (editor.currentSongChartNoteData.length != before || editor.currentSongChartEventData.length != eventsBefore)
+        throw 'Chained mixed drag redo duplicated chart items';
+      editor.undoLastCommand();
+      editor.undoLastCommand();
+      trace('CHART_NOTE_MOVE_UNDO_REDO_OK');
+      var paste = new PasteItemsCommand(1000);
+      paste.currentClipboard = {valid: true, notes: [new SongNoteData(0, 0, 0, '')], events: []};
+      paste.execute(editor);
+      paste.undo(editor);
+      for (selected in editor.currentNoteSelection)
+        if (!editor.currentSongChartNoteData.contains(selected)) throw 'Undo paste retained a deleted note in the selection';
+      if (editor.currentEventSelection.length != 0) throw 'Undo paste retained a pasted event selection';
+      trace('CHART_NOTE_MOVE_OK');
+    }
+  }
+}

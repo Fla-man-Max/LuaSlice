@@ -1,0 +1,4 @@
+-cp source
+-cp tools/tests
+-main OnlineProtocolTest
+--interp

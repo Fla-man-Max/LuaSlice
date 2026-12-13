@@ -18,7 +18,7 @@ if [[ "$task_mode" == setup ]]; then
     task_sudo=()
     if [[ $(id -u) -ne 0 ]]; then task_sudo=(sudo); fi
     "${task_sudo[@]}" apt-get update
-    "${task_sudo[@]}" apt-get install -y curl git rsync ca-certificates build-essential cmake ninja-build pkg-config libgc1 libpcre3 libpcre2-8-0 \
+    "${task_sudo[@]}" apt-get install -y curl git rsync ca-certificates build-essential cmake ninja-build pkg-config libgc1 libpcre2-8-0 \
       libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev libgl1-mesa-dev libxss-dev libxv-dev libxxf86vm-dev \
       libdrm-dev libwayland-dev libxkbcommon-dev libpipewire-0.3-dev libdecor-0-dev libibus-1.0-dev \
       libasound2-dev libpulse-dev libudev-dev libgtk-3-dev gamemode-dev libvlc-dev libvlccore-dev vlc-plugin-base
@@ -44,6 +44,7 @@ test "$(haxe --version)" == 4.3.7
 mkdir -p "$task_build"
 bash "$(dirname "$0")/SourceSync.sh" "$task_source" "$task_build"
 cd "$task_build"
+if [[ ! -d .git ]]; then git init -q && git -c user.name=LuaSlice -c user.email=build@localhost commit -q --allow-empty -m build; fi
 if [[ "$task_mode" == setup ]]; then
     mkdir -p "$task_build/.haxelib"
     export HAXELIB_PATH="$task_build/.haxelib"

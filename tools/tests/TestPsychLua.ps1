@@ -1,4 +1,4 @@
-param([string] $NoteFixture = '', [string] $BaseGameProject = '', [switch] $CheckConverters, [switch] $CheckEditor, [switch] $NoMods, [switch] $CheckCommunity)
+param([string] $NoteFixture = '', [string] $BaseGameProject = '', [switch] $CheckConverters, [switch] $CheckEditor, [switch] $NoMods, [switch] $CheckCommunity, [string] $ExampleMod = '')
 $ErrorActionPreference = 'Stop'
 $taskWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
 $taskPlatform = if ($taskWindows) { 'windows' } else { 'linux' }
@@ -70,7 +70,7 @@ if ($NoMods) {
     }
 }
 New-Item -ItemType Directory -Path (Join-Path $taskRuntime 'mods') -Force | Out-Null
-Copy-Item -LiteralPath (Join-Path $taskSource 'example_mods/psych-lua-test') -Destination $taskMod -Recurse
+Copy-Item -LiteralPath $(if ($ExampleMod) { $ExampleMod } else { Join-Path $taskSource 'example_mods/psych-lua-test' }) -Destination $taskMod -Recurse
 New-Item -ItemType Directory -Path (Join-Path $taskMod 'data/songs/Tutorial'), (Join-Path $taskMod 'data/songs/not-tutorial') -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $taskFixture 'psych-test.marker') -Destination $taskRuntime
 if ($BaseGameProject -ne '') {
@@ -81,13 +81,14 @@ if ($BaseGameProject -ne '') {
     Copy-Item -LiteralPath (Join-Path $taskFixture 'legacy-check.lua') -Destination (Join-Path $taskRuntime 'mods/global.lua')
     Copy-Item -LiteralPath (Join-Path $taskFixture 'legacy-global.luag') -Destination (Join-Path $taskRuntime 'mods/global.luag')
     New-Item -ItemType Directory -Path (Join-Path $taskRuntime 'mods/scripts') -Force | Out-Null
-    Copy-Item -LiteralPath (Join-Path $taskFixture 'scripts-meta.json') -Destination (Join-Path $taskRuntime 'mods/scripts/_polymod_meta.json')
-    Copy-Item -LiteralPath (Join-Path $taskFixture 'legacy-second.lua') -Destination (Join-Path $taskRuntime 'mods/scripts/global.lua')
+    Copy-Item -LiteralPath (Join-Path $taskFixture 'legacy-second.lua') -Destination (Join-Path $taskRuntime 'mods/scripts/legacy-second.lua')
     Copy-Item -LiteralPath (Join-Path $taskFixture 'runtime-helper.lua') -Destination (Join-Path $taskRuntime 'mods/scripts/runtime-helper.lua')
     Copy-Item -LiteralPath (Join-Path $taskFixture 'convenience.ss') -Destination (Join-Path $taskMod 'scripts/PlayState.ss')
     Copy-Item -LiteralPath (Join-Path $taskFixture 'global.nxg') -Destination (Join-Path $taskMod 'global.nxg')
     New-Item -ItemType Directory -Path (Join-Path $taskMod 'data/characters') -Force | Out-Null
-    Copy-Item -LiteralPath (Join-Path $taskSource 'assets/preload/data/characters/senpai.json') -Destination (Join-Path $taskMod 'data/characters/scripted-character-test.json')
+    $taskCharacter = Join-Path $taskSource 'assets/gameplay/characters/senpai/senpai.json'
+    if (-not (Test-Path -LiteralPath $taskCharacter)) { $taskCharacter = Join-Path $taskSource 'assets/preload/data/characters/senpai.json' }
+    Copy-Item -LiteralPath $taskCharacter -Destination (Join-Path $taskMod 'data/characters/scripted-character-test.json')
     foreach ($taskCreationScript in @('CreationNoteKindTest.hxc','CreationSongEventTest.hxc')) {
         Copy-Item -LiteralPath (Join-Path $taskFixture $taskCreationScript) -Destination (Join-Path $taskMod "scripts/$taskCreationScript")
     }
@@ -147,7 +148,7 @@ try {
         $taskUnexpectedPsychErrors = @($taskOutput -split '\r?\n' | Where-Object {
             $_ -match 'Psych Lua\]?\s+\[.*\]\[' -and -not ($CheckCommunity -and $_.Contains('[HScript]') -and $_.Contains('hscript-compat.luapg'))
         })
-        if ($taskUnexpectedPsychErrors.Count -gt 0 -or $taskOutput -match 'COMMUNITY_REGRESSION_FAILED:|\[Psych Lua/LuaJIT\]|Fatal Uncaught|Null Object Reference|Error while executing function|LuaScriptManager.*(Error in|Failed to load)') {
+        if ($taskUnexpectedPsychErrors.Count -gt 0 -or $taskOutput -match 'COMMUNITY_REGRESSION_FAILED:|\[Psych Lua/LuaJIT\]|Fatal Uncaught|Null Object Reference|Error while executing function|LuaScriptManager.*(Error in|Failed to load|Failed to run)') {
             throw "Runtime script error. See $taskRuntime"
         }
         if ($CheckEditor) {

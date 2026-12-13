@@ -703,6 +703,12 @@ class ModMenuCharacter extends FunkinSprite
     {
       @:privateAccess
       jsonString = Polymod.assetLibrary.getTextDirectly(assetPath.toString(), '');
+
+      //
+      if (jsonString == null || jsonString == '')
+      {
+        jsonString = Assets.getText(assetPath);
+      }
     }
     else
     {

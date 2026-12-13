@@ -19,8 +19,24 @@ function Invoke-BuildTargets([string[]] $Targets, [scriptblock] $Action) {
     }
 }
 
+$script:BuildClock = $null
+
+function Enable-BuildTimestamps {
+    $script:BuildClock = [Diagnostics.Stopwatch]::StartNew()
+}
+
 function Invoke-BuildCommand([string] $Command, [string[]] $Arguments) {
-    & $Command @Arguments | Out-Host
+    if ($script:BuildClock) {
+        $previous = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            & $Command @Arguments 2>&1 | ForEach-Object { '{0,7:N1}s  {1}' -f $script:BuildClock.Elapsed.TotalSeconds, $_ } | Out-Host
+        } finally {
+            $ErrorActionPreference = $previous
+        }
+    } else {
+        & $Command @Arguments | Out-Host
+    }
     if ($LASTEXITCODE -ne 0) { throw "$Command failed with exit code $LASTEXITCODE" }
 }
 
@@ -99,6 +115,7 @@ function Initialize-WindowsCompiler([switch] $Install) {
 }
 
 function Initialize-AndroidTools([switch] $Install) {
+    Remove-Item Env:\NoDefaultCurrentDirectoryInExePath -ErrorAction SilentlyContinue
     $cache = Join-Path $env:LOCALAPPDATA 'FNFBuildTools'
     $sdk = $env:ANDROID_SDK_ROOT
     if (-not $sdk) { $sdk = $env:ANDROID_HOME }
@@ -157,9 +174,27 @@ function Invoke-ShortPathBuild([string] $Root, [scriptblock] $Action) {
     }
 }
 
+# Types the whole game with the settings of the last build, without generating or compiling any C++.
+# Run it from the folder of the project, as `Invoke-ShortPathBuild` does.
+function Invoke-HaxeCheck([string] $Configuration) {
+    $folder = "export/$Configuration/windows/haxe"
+    if (-not (Test-Path -LiteralPath "$folder/$Configuration.hxml")) { throw "Make one $Configuration build before using -Check." }
+    # The last build may have used another short drive letter. The analyzer only matters for the output.
+    $drive = (Get-Location).Drive.Name
+    [string[]] $lines = Get-Content -LiteralPath "$folder/$Configuration.hxml" |
+        Where-Object { $_ -ne '-D analyzer-optimize' } |
+        ForEach-Object { $_ -replace '^-cp [A-Z]:', "-cp ${drive}:" }
+    [IO.File]::WriteAllLines((Join-Path (Get-Location).ProviderPath "$folder/check.hxml"), $lines + '--no-output')
+    Invoke-BuildCommand haxe @("$folder/check.hxml")
+}
+
 function Invoke-LinuxBuild([string] $Root, [string] $Mode, [string] $Configuration, [string] $GameName) {
     $config = Get-BuildConfig $Root
-    $distribution = Get-BuildSetting $config 'LinuxDistribution' 'Ubuntu-24.04'
+    $distribution = Get-BuildSetting $config 'LinuxDistribution' ''
+    if (-not $distribution) {
+        $installed = ((& wsl -l -q 2>$null | Out-String) -replace "`0", '') -split "`r?`n" | ForEach-Object { $_.Trim() }
+        $distribution = if ($installed -contains 'Ubuntu-24.04') { 'Ubuntu-24.04' } else { 'Ubuntu' }
+    }
     $buildRoot = Get-BuildSetting $config 'LinuxBuildRoot' '-'
     $toolRoot = Get-BuildSetting $config 'LinuxToolRoot' '-'
     if (-not (Get-Command wsl -ErrorAction SilentlyContinue)) { throw 'WSL is unavailable. Install WSL on Windows 10/11, restart, and run Setup again.' }
@@ -173,6 +208,158 @@ function Invoke-LinuxBuild([string] $Root, [string] $Mode, [string] $Configurati
     $sourcePath = (& wsl -d $distribution --exec wslpath -u $Root | Out-String).Trim()
     if ($LASTEXITCODE -ne 0 -or -not $sourcePath) { throw 'Could not translate the source folder for WSL.' }
     Invoke-BuildCommand wsl @('-d', $distribution, '--exec', 'bash', "$sourcePath/tools/build/Linux.sh", $Mode, $sourcePath, $Configuration, $GameName, $buildRoot, $toolRoot)
+}
+
+$script:ManifestReaderSource = @'
+using System;
+using System.Collections.Generic;
+
+public static class HaxeManifestReader
+{
+    static long ReadNumber(string text, ref int index)
+    {
+        int start = index;
+        if (index < text.Length && text[index] == '-') index++;
+        while (index < text.Length && text[index] >= '0' && text[index] <= '9') index++;
+        return long.Parse(text.Substring(start, index - start));
+    }
+
+    static string ReadFloat(string text, ref int index)
+    {
+        int start = index;
+        while (index < text.Length && "0123456789.eE+-".IndexOf(text[index]) >= 0) index++;
+        return text.Substring(start, index - start);
+    }
+
+    public static List<string[]> Read(string text)
+    {
+        List<string[]> rows = new List<string[]>();
+        List<string> cache = new List<string>();
+        Dictionary<string, string> fields = new Dictionary<string, string>();
+        int index = 0;
+        if (text.Length == 0 || text[index] != 'a') throw new FormatException("The asset list does not start with an array.");
+        index++;
+        string key = null;
+        bool wantKey = true;
+        while (index < text.Length)
+        {
+            char token = text[index++];
+            if (token == 'h') break;
+            if (token == 'o')
+            {
+                fields = new Dictionary<string, string>();
+                wantKey = true;
+                continue;
+            }
+            if (token == 'g')
+            {
+                string found;
+                string path = fields.TryGetValue("path", out found) && !string.IsNullOrEmpty(found) ? found : (fields.TryGetValue("id", out found) && found != null ? found : "");
+                string size = fields.TryGetValue("size", out found) ? found : "";
+                string type = fields.TryGetValue("type", out found) ? found : "";
+                rows.Add(new string[] { path, size, type });
+                continue;
+            }
+            string value;
+            if (token == 'y')
+            {
+                int length = (int)ReadNumber(text, ref index);
+                index++;
+                value = Uri.UnescapeDataString(text.Substring(index, length));
+                index += length;
+                cache.Add(value);
+            }
+            else if (token == 'R') value = cache[(int)ReadNumber(text, ref index)];
+            else if (token == 'i') value = ReadNumber(text, ref index).ToString();
+            else if (token == 'd') value = ReadFloat(text, ref index);
+            else if (token == 'z') value = "0";
+            else if (token == 't') value = "true";
+            else if (token == 'f') value = "false";
+            else if (token == 'n') value = null;
+            else throw new FormatException("Unknown token '" + token + "' at " + index);
+            if (wantKey)
+            {
+                key = value;
+                wantKey = false;
+            }
+            else
+            {
+                fields[key] = value;
+                wantKey = true;
+            }
+        }
+        return rows;
+    }
+}
+
+public static class JsonLines
+{
+    public static string Spread(string json)
+    {
+        System.Text.StringBuilder result = new System.Text.StringBuilder(json.Length + 64);
+        int depth = 0;
+        bool inString = false;
+        bool escaped = false;
+        foreach (char c in json)
+        {
+            if (inString)
+            {
+                result.Append(c);
+                if (escaped) escaped = false;
+                else if (c == '\\') escaped = true;
+                else if (c == '"') inString = false;
+                continue;
+            }
+            if (c == '"')
+            {
+                inString = true;
+                result.Append(c);
+            }
+            else if (c == '{' || c == '[')
+            {
+                depth++;
+                result.Append(c);
+                if (depth == 1) result.Append("\n  ");
+            }
+            else if (c == '}' || c == ']')
+            {
+                if (depth == 1) result.Append("\n");
+                depth--;
+                result.Append(c);
+            }
+            else if (c == ',' && depth == 1) result.Append(",\n  ");
+            else if (c == ':' && depth == 1) result.Append(": ");
+            else result.Append(c);
+        }
+        result.Append("\n");
+        return result.ToString();
+    }
+}
+'@
+
+function Format-ManifestFiles([string] $ManifestFolder) {
+    if (-not (Test-Path -LiteralPath $ManifestFolder)) { return }
+    if (-not ('HaxeManifestReader' -as [type])) { Add-Type -TypeDefinition $script:ManifestReaderSource }
+    foreach ($file in Get-ChildItem -LiteralPath $ManifestFolder -Filter '*.json') {
+        try {
+            $original = [IO.File]::ReadAllText($file.FullName)
+            if ($original.IndexOf("`n") -lt 0) {
+                $spread = [JsonLines]::Spread($original)
+                $before = $original | ConvertFrom-Json
+                $after = $spread | ConvertFrom-Json
+                $same = ([string]$before.assets -ceq [string]$after.assets) -and ([string]$before.rootPath -ceq [string]$after.rootPath) -and ([string]$before.version -ceq [string]$after.version)
+                if (-not $same) { throw 'The spread out copy did not match the original, so the file was left as it is.' }
+                [IO.File]::WriteAllText($file.FullName, $spread, (New-Object Text.UTF8Encoding $false))
+            }
+            $manifest = Get-Content -Raw -LiteralPath $file.FullName | ConvertFrom-Json
+            $rows = @([HaxeManifestReader]::Read([string]$manifest.assets) | Sort-Object { $_[0] })
+            $lines = @("$($file.Name): $($rows.Count) assets (size in bytes, type, path)", '')
+            $lines += $rows | ForEach-Object { '{0,12}  {1,-7} {2}' -f $_[1], $_[2], $_[0] }
+            [IO.File]::WriteAllLines((Join-Path $ManifestFolder ($file.BaseName + '.assets.txt')), $lines, (New-Object Text.UTF8Encoding $false))
+        } catch {
+            Write-Host "Could not write the asset list for $($file.Name): $($_.Exception.Message)" -ForegroundColor Yellow
+        }
+    }
 }
 
 Export-ModuleMember -Function *

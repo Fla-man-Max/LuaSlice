@@ -62,7 +62,7 @@ class StageEditorObjectGraphicToolbox extends StageEditorDefaultToolbox
 
           linkedObj.usedFiles.push(file);
 
-          refresh();
+          refreshToolbox();
           objImageWidth.pos = objImageWidth.max;
           objImageHeight.pos = objImageHeight.max;
 
@@ -85,7 +85,7 @@ class StageEditorObjectGraphicToolbox extends StageEditorDefaultToolbox
         linkedObj.usedFiles.push(file);
 
         // Update the image preview.
-        refresh();
+        refreshToolbox();
 
         stageEditorState.updateDialog(OBJECT_ANIMS);
       });
@@ -128,7 +128,7 @@ class StageEditorObjectGraphicToolbox extends StageEditorDefaultToolbox
       linkedObj.updateHitbox();
 
       // Update the image preview.
-      refresh();
+      refreshToolbox();
       stageEditorState.updateDialog(OBJECT_ANIMS);
     }
 
@@ -142,7 +142,7 @@ class StageEditorObjectGraphicToolbox extends StageEditorDefaultToolbox
 
       if (file != null) linkedObj.usedFiles.push(file);
 
-      refresh();
+      refreshToolbox();
       stageEditorState.updateDialog(OBJECT_ANIMS);
     }
 
@@ -190,7 +190,7 @@ class StageEditorObjectGraphicToolbox extends StageEditorDefaultToolbox
       linkedObj.usedFiles.push(state.createFile('$name.xml', Bytes.ofString(AssetDataHandler.generateXML(linkedObj, name))));
 
       // Refresh the display.
-      refresh();
+      refreshToolbox();
 
       stageEditorState.updateDialog(OBJECT_ANIMS);
     }
@@ -203,7 +203,7 @@ class StageEditorObjectGraphicToolbox extends StageEditorDefaultToolbox
     stageEditorState.menubarItemWindowObjectGraphic.selected = false;
   }
 
-  override public function refresh()
+  override public function refreshToolbox()
   {
     linkedObj = stageEditorState.selectedSprite;
 
@@ -254,7 +254,7 @@ class StageEditorObjectGraphicToolbox extends StageEditorDefaultToolbox
     var name:String = Path.withoutExtension(linkedObj.usedFiles[0].name);
     linkedObj.usedFiles.push(stageEditorState.createFile('$name.${usePacker ? 'txt' : 'xml'}', Bytes.ofString(objFrameTxt.text)));
 
-    refresh();
+    refreshToolbox();
 
     stageEditorState.notifyChange('Frame Setup Done', 'Finished the Frame Setup for the Object ' + linkedObj.name + '.');
     stageEditorState.updateDialog(OBJECT_ANIMS);

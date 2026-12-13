@@ -43,10 +43,11 @@ class RosesDialogueBox extends DialogueBox
     }
   }
 
-  override function onTypingComplete():Void
+  override function onDialogueTypingComplete(event:DialogueScriptEvent):Void
   {
     playAnimation('sentenceEnd');
-    super.onTypingComplete();
+
+    super.onDialogueTypingComplete(event);
   }
 
   override function onDialogueLine(event:DialogueScriptEvent):Void
@@ -55,7 +56,7 @@ class RosesDialogueBox extends DialogueBox
     @:privateAccess
     event.conversation.state = ConversationState.Opening;
 
-    FunkinSound.playOnce(Paths.sound('gameplay/dialogue/boxes/roses/click-advance'), 0.6);
+    FunkinSound.playSoundOnce(NewPaths.sound('gameplay/dialogue/boxes/roses/click-advance'), {volume: 0.6});
 
     super.onDialogueLine(event);
 
@@ -70,12 +71,13 @@ class RosesDialogueBox extends DialogueBox
     }
   }
 
-  override function onDialogueEnd(event:DialogueScriptEvent):Void
+  override function onCutsceneEnd(event:CutsceneScriptEvent):Void
   {
-    super.onDialogueEnd(event);
     // Play 'enter' in reverse
     this.textDisplay.localVisible = false;
 
     playAnimation('exit', false);
+
+    super.onCutsceneEnd(event);
   }
 }

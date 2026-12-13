@@ -95,7 +95,7 @@ class ChartEditorEventSprite extends FlxSprite
     // Push all the other events as frames.
     for (eventName in SongEventRegistry.listEventIds())
     {
-      var exists:Bool = Assets.exists(Paths.image('ui/editors/chart-editor/events/$eventName'));
+      var exists:Bool = Assets.exists(funkin.assets.Paths.image('ui/editors/chart-editor/events/$eventName', false).toString());
       if (!exists) continue; // No graphic for this event.
 
       var frames:FlxAtlasFrames = Paths.getSparrowAtlas('ui/editors/chart-editor/events/$eventName');
@@ -177,8 +177,10 @@ class ChartEditorEventSprite extends FlxSprite
     this.x = (ChartEditorState.STRUMLINE_SIZE * 2 + 1 - 1) * ChartEditorState.GRID_SIZE;
 
     var overrideStep:Null<Float> = overrideStepTime;
-    var posY:Float = (overrideStep != null) ? ChartEditorTimeScale.stepToPixels(overrideStep) : ChartEditorTimeScale.timeToPixels(eventData.time, eventData.getStepTime());
-    this.y = posY - ChartEditorState.GRID_SIZE / 2;
+    var posY:Float = (overrideStep != null) ? ChartEditorTimeScale.stepToPixels(
+      overrideStep
+    ) : ChartEditorTimeScale.timeToPixels(eventData.time, eventData.getStepTime());
+    this.y = posY * ChartEditorTimeScale.VIEW_DIRECTION - ChartEditorState.GRID_SIZE / 2;
 
     if (origin != null)
     {
@@ -232,9 +234,26 @@ class ChartEditorEventSprite extends FlxSprite
    */
   var chainCountText:Null<FlxText> = null;
 
+  /**
+   * The tag drawn on Custom Events.
+   */
+  var customEventTagText:Null<FlxText> = null;
+
+  override public function destroy():Void
+  {
+    chainCountText?.destroy();
+    chainCountText = null;
+    customEventTagText?.destroy();
+    customEventTagText = null;
+    ToolTipManager.instance.unregisterTooltipRegion(this.tooltip);
+    super.destroy();
+  }
+
   override public function draw():Void
   {
     super.draw();
+
+    drawCustomEventTag();
 
     var count:Int = (overlappingEventDatas?.length ?? 0) + 1;
     if (count < 2 || isGhost) return;
@@ -253,10 +272,25 @@ class ChartEditorEventSprite extends FlxSprite
     text.draw();
   }
 
-  override public function destroy():Void
+  function drawCustomEventTag():Void
   {
-    ToolTipManager.instance.unregisterTooltipRegion(this.tooltip);
-    super.destroy();
+    if (eventData?.eventKind != funkin.play.event.CustomSongEvent.KIND) return;
+    var tag:String = funkin.play.event.CustomSongEvent.tagFor(eventData?.getString('name'));
+    if (tag.length == 0) return;
+
+    var text:Null<FlxText> = customEventTagText;
+    if (text == null)
+    {
+      text = new haxe.ui.backend.flixel.HiResFlxText(0, 0, 0, '', 24);
+      text.setFormat(funkin.assets.Paths.font('ui/fonts/VCR OSD Mono'), 24, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+      customEventTagText = text;
+    }
+    if (text.text != tag) text.text = tag;
+    text.cameras = this.cameras;
+    text.alpha = this.alpha;
+    text.x = this.x + (this.width - text.width) / 2;
+    text.y = this.y + (this.height - text.height) / 2;
+    text.draw();
   }
 
   /**
@@ -276,11 +310,12 @@ class ChartEditorEventSprite extends FlxSprite
   /**
    * Return whether an event, if placed in the scene, would be visible.
    */
-  public static function wouldEventBeVisible(viewAreaBottom:Float, viewAreaTop:Float, eventData:SongEventData, ?origin:FlxObject):Bool
+  public static function wouldEventBeVisible(viewAreaBottom:Float, viewAreaTop:Float, eventData:SongEventData, ?origin:FlxObject, ?state:ChartEditorState):Bool
   {
     var noteHeight:Float = ChartEditorState.GRID_SIZE;
-    var notePosY:Float = ChartEditorTimeScale.timeToPixels(eventData.time, eventData.getStepTime()) - noteHeight / 2;
+    var notePosY:Float = ChartEditorTimeScale.timeToPixels(eventData.time, eventData.getStepTime()) * ChartEditorTimeScale.VIEW_DIRECTION - noteHeight / 2;
     if (origin != null) notePosY += origin.y;
+    if (state != null && origin != null) notePosY = state.transformChartY(notePosY, noteHeight);
 
     // True if the note is above the view area.
     var aboveViewArea = (notePosY + noteHeight < viewAreaTop);

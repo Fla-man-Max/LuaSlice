@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="countdown-pixel.png">
+	<SubTexture name="ready0000" x="0" y="0" width="87" height="41"/>
+	<SubTexture name="go0000" x="0" y="41" width="92" height="37"/>
+	<SubTexture name="set0000" x="0" y="78" width="80" height="37"/>
+</TextureAtlas>

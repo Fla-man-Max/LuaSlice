@@ -1,0 +1,17 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="sustain-cover-RGB.png">
+  <!-- Created with Adobe Animate version 22.0.8.217 -->
+  <!-- http://www.adobe.com/products/animate.html -->
+  <SubTexture name="SustainCoverEnd0000" x="503" y="113" width="81" height="40" frameX="-106" frameY="-114" frameWidth="300" frameHeight="400" />
+  <SubTexture name="SustainCoverEnd0001" x="503" y="113" width="81" height="40" frameX="-106" frameY="-114" frameWidth="300" frameHeight="400" />
+  <SubTexture name="SustainCoverEnd0002" x="459" y="175" width="171" height="151" frameX="-57" frameY="-38" frameWidth="300" frameHeight="400" />
+  <SubTexture name="SustainCoverEnd0003" x="238" y="202" width="219" height="190" frameX="-31" frameY="-36" frameWidth="300" frameHeight="400" />
+  <SubTexture name="SustainCoverEnd0004" x="238" y="202" width="219" height="190" frameX="-31" frameY="-36" frameWidth="300" frameHeight="400" />
+  <SubTexture name="SustainCoverEnd0005" x="2" y="202" width="234" height="197" frameX="-28" frameY="-42" frameWidth="300" frameHeight="400" />
+  <SubTexture name="SustainCoverEnd0006" x="2" y="2" width="251" height="198" frameX="-27" frameY="-58" frameWidth="300" frameHeight="400" />
+  <SubTexture name="SustainCoverEnd0007" x="255" y="2" width="246" height="171" frameX="-37" frameY="-94" frameWidth="300" frameHeight="400" />
+  <SubTexture name="SustainCoverLoop0000" x="2" y="401" width="96" height="92" frameX="-102" frameY="-110" frameWidth="300" frameHeight="400" />
+  <SubTexture name="SustainCoverLoop0001" x="238" y="394" width="161" height="125" frameX="-74" frameY="-88" frameWidth="300" frameHeight="400" />
+  <SubTexture name="SustainCoverLoop0002" x="503" y="2" width="134" height="109" frameX="-86" frameY="-100" frameWidth="300" frameHeight="400" />
+  <SubTexture name="SustainCoverLoop0003" x="100" y="401" width="98" height="85" frameX="-104" frameY="-106" frameWidth="300" frameHeight="400" />
+</TextureAtlas>

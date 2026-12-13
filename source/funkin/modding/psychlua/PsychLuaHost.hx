@@ -42,6 +42,9 @@ class PsychLuaHost
   public final tweenOwners:Map<String, PsychLuaScript> = [];
   public final timerOwners:Map<String, PsychLuaScript> = [];
   public final soundOwners:Map<String, PsychLuaScript> = [];
+  final globalCallbacks:Map<String, {callback:Dynamic, owner:PsychLuaScript, source:Null<PsychLuaHScript>}> = [];
+  var healthBarLeft:Null<flixel.util.FlxColor> = null;
+  var healthBarRight:Null<flixel.util.FlxColor> = null;
   public var autoReload:Bool = false;
   public var reloadRequested:Bool = false;
   public var cameraTarget:String = 'dad';
@@ -141,34 +144,21 @@ class PsychLuaHost
 
   public function discover():Array<{path:String, root:String}>
   {
-    var result = [];
+    final roots:Array<String> = [];
     for (dir in PolymodHandler.loadedModDirs)
     {
       var root = Path.normalize(PolymodHandler.MOD_FOLDER + '/' + dir);
       if (!FileSystem.exists(root) || !FileSystem.isDirectory(root)) continue;
       root = FileSystem.fullPath(root).replace('\\', '/');
-      var globals = FileSystem.readDirectory(root);
-      globals.sort(Reflect.compare);
-      for (file in globals) if (file.toLowerCase().endsWith('.luapg')) addFile(result, root, file);
-      addDirectory(result, root, 'scripts');
-      addSongDirectory(result, root, 'data');
-      addSongDirectory(result, root, 'songs');
-      addSongDirectory(result, root, 'data/songs');
-      addFile(result, root, 'stages/' + game.currentStageId + '.luap');
-      if (game.currentStage != null)
-        for (character in [game.currentStage.getBoyfriend(), game.currentStage.getDad(), game.currentStage.getGirlfriend()])
-          if (character != null) addFile(result, root, 'characters/' + character.characterId + '.luap');
-      if (game.currentChart != null)
-      {
-        var kinds:Map<String, Bool> = [];
-        for (note in game.currentChart.notes) if (note.kind != null && note.kind != '') kinds.set(note.kind, true);
-        var orderedKinds = [for (kind in kinds.keys()) kind];
-        orderedKinds.sort(Reflect.compare);
-        for (kind in orderedKinds) addFile(result, root, 'custom_notetypes/' + kind + '.luap');
-        for (event in game.currentChart.events) addFile(result, root, 'custom_events/' + event.eventKind + '.luap');
-      }
+      roots.push(root);
     }
-    return result;
+    final stage = game.currentStage;
+    final characters = stage == null ? [] : [for (character in [stage.getBoyfriend(), stage.getDad(), stage.getGirlfriend()])
+      if (character != null) character.characterId];
+    final chart = game.currentChart;
+    return luaslice.script.ScriptDiscovery.psychGameplayScripts(roots, game.currentSong.id, game.currentStageId, characters,
+      chart == null ? [] : [for (note in chart.notes) if (note.kind != null && note.kind != '') note.kind],
+      chart == null ? [] : [for (event in chart.events) event.eventKind], report);
   }
 
   public function precacheCharacter(id:String, role:String):Bool
@@ -207,8 +197,10 @@ class PsychLuaHost
   public function healthColor(character:funkin.play.character.BaseCharacter):Array<Int>
   {
     if (characterColors.exists(character)) return characterColors.get(character).copy();
-    var color:flixel.util.FlxColor = character == game.currentStage?.getBoyfriend()
-      ? funkin.util.Constants.COLOR_HEALTH_BAR_GREEN : funkin.util.Constants.COLOR_HEALTH_BAR_RED;
+    var isPlayer:Bool = character == game.currentStage?.getBoyfriend();
+    var color:flixel.util.FlxColor = isPlayer
+      ? funkin.data.notestyle.HudStyleData.HudStyleLoader.toColor(game.hudStyle?.healthBar?.playerColor, funkin.util.Constants.COLOR_HEALTH_BAR_GREEN)
+      : funkin.data.notestyle.HudStyleData.HudStyleLoader.toColor(game.hudStyle?.healthBar?.opponentColor, funkin.util.Constants.COLOR_HEALTH_BAR_RED);
     return [color.red, color.green, color.blue];
   }
 
@@ -225,11 +217,18 @@ class PsychLuaHost
     if (game.healthBar == null || game.currentStage == null) return;
     var player = healthColor(game.currentStage.getBoyfriend());
     var opponent = healthColor(game.currentStage.getDad());
-    game.healthBar.createFilledBar(flixel.util.FlxColor.fromRGB(opponent[0], opponent[1], opponent[2]),
-      flixel.util.FlxColor.fromRGB(player[0], player[1], player[2]));
+    game.healthBar.createFilledBar(healthBarLeft ?? flixel.util.FlxColor.fromRGB(opponent[0], opponent[1], opponent[2]),
+      healthBarRight ?? flixel.util.FlxColor.fromRGB(player[0], player[1], player[2]));
   }
 
-  public function load(path:String, root:String):Bool
+  public function setHealthBarColors(left:Null<flixel.util.FlxColor>, right:Null<flixel.util.FlxColor>):Void
+  {
+    if (left != null) healthBarLeft = left;
+    if (right != null) healthBarRight = right;
+    refreshHealthColors();
+  }
+
+  public function load(path:String, root:String, allowDuplicate:Bool = false):Bool
   {
     if (disposed || unloading) return false;
     var policy = game.diagnosticSession?.scripts;
@@ -238,7 +237,7 @@ class PsychLuaHost
       policy.note('Psych Lua', root, path, 'Disabled');
       return false;
     }
-    for (script in scripts) if (script.path == path && !script.closed) return false;
+    if (!allowDuplicate) for (script in scripts) if (script.path == path && !script.closed) return false;
     var script:PsychLuaScript = null;
     try
     {
@@ -339,7 +338,7 @@ class PsychLuaHost
     call('onUpdate', [elapsed]);
   }
 
-  public function call(name:String, args:Array<Dynamic>, ignoreStops:Bool = false, ?exclude:PsychLuaScript):Dynamic
+  public function call(name:String, args:Array<Dynamic>, ignoreStops:Bool = false, ?exclude:PsychLuaScript, ?hscriptArgs:Array<Dynamic>):Dynamic
   {
     var result:Dynamic = PsychLuaScript.CONTINUE;
     for (script in scripts.copy())
@@ -350,7 +349,8 @@ class PsychLuaHost
       if (!ignoreStops && value == PsychLuaScript.STOP_ALL) return result;
       if (!ignoreStops && value == PsychLuaScript.STOP_LUA) break;
     }
-    var value:Dynamic = callHScripts(name, args, ignoreStops);
+    if (!ignoreStops && (result == PsychLuaScript.STOP || result == PsychLuaScript.STOP_HSCRIPT || result == PsychLuaScript.STOP_ALL)) return result;
+    var value:Dynamic = callHScripts(name, hscriptArgs ?? args, ignoreStops);
     if (value != PsychLuaScript.CONTINUE) result = value;
     return result;
   }
@@ -466,6 +466,15 @@ class PsychLuaHost
     for (script in scripts) applyRating(script);
   }
 
+  public function scoreUpdated(miss:Bool):Void
+  {
+    if (disposed || (scripts.length == 0 && hscripts.length == 0)) return;
+    game.updateScoreText();
+    refreshRating();
+    for (script in scripts) updateGlobals(script);
+    call('onUpdateScore', [miss]);
+  }
+
   function applyRating(script:PsychLuaScript):Void
   {
     script.set('rating', ratingPercent);
@@ -482,6 +491,7 @@ class PsychLuaHost
   {
     if (disposed) return;
     var args:Array<Dynamic> = [];
+    var hscriptArgs:Null<Array<Dynamic>> = null;
     var name:String = null;
     switch (event.type)
     {
@@ -498,24 +508,27 @@ class PsychLuaHost
         name = 'onCountdownTick';
         var countdown:CountdownScriptEvent = cast event;
         args = [switch (countdown.step) { case BEFORE: -1; case THREE: 0; case TWO: 1; case ONE: 2; case GO: 3; case AFTER: 4; }];
+        hscriptArgs = [countdown.step, args[0]];
       case SONG_STEP_HIT: name = 'onStepHit';
       case SONG_BEAT_HIT: name = 'onBeatHit';
       case GAME_OVER: name = 'onGameOver';
       case SONG_RETRY: name = 'onSongRetry'; reloadRequested = true;
-      case NOTE_INCOMING, NOTE_HIT, NOTE_MISS:
+      case NOTE_INCOMING, NOTE_MISS:
         var noteEvent:NoteScriptEvent = cast event;
         var note = noteEvent.note;
         if (note == null) return;
         var player = game.playerStrumline.notes.members.contains(note);
         name = event.type == NOTE_INCOMING ? 'onSpawnNote' : event.type == NOTE_MISS ? 'noteMiss' : (player ? 'goodNoteHit' : 'opponentNoteHit');
-        args = [notes().indexOf(note), cast(note.direction, Int), note.kind, false];
+        args = [liveNoteIndex(note), cast(note.direction, Int), note.kind, false];
         if (event.type == NOTE_INCOMING) args.push(note.noteData.time);
+        hscriptArgs = [note];
       case NOTE_HOLD_DROP:
         var drop:HoldNoteScriptEvent = cast event;
         var hold = drop.holdNote;
         if (hold == null) return;
         name = 'noteMiss';
-        args = [notes().indexOf(hold), cast(hold.noteDirection, Int), hold.noteData?.kind ?? '', true];
+        args = [liveNoteIndex(hold), cast(hold.noteDirection, Int), hold.noteData?.kind ?? '', true];
+        hscriptArgs = [hold];
       case NOTE_GHOST_MISS:
         name = 'noteMissPress';
         var ghost:GhostMissNoteScriptEvent = cast event;
@@ -538,8 +551,24 @@ class PsychLuaHost
     }
     if (name == null) return;
     for (script in scripts) updateGlobals(script);
-    var result:Dynamic = call(name, args);
+    var result:Dynamic = call(name, args, false, null, hscriptArgs);
     if (result == PsychLuaScript.STOP || result == PsychLuaScript.STOP_ALL) event.cancelEvent();
+  }
+
+  public function beforeNoteHit(note:funkin.play.notes.NoteSprite):Bool
+  {
+    final player = note.noteData.getMustHitNote();
+    final result = call(player ? 'goodNoteHitPre' : 'opponentNoteHitPre',
+      [liveNoteIndex(note), cast(note.direction, Int), note.kind, false], false, null, [note]);
+    return result != PsychLuaScript.STOP && result != PsychLuaScript.STOP_ALL;
+  }
+
+  public function afterNoteHit(note:funkin.play.notes.NoteSprite, index:Int):Void
+  {
+    if (disposed) return;
+    for (script in scripts) updateGlobals(script);
+    call(note.noteData.getMustHitNote() ? 'goodNoteHit' : 'opponentNoteHit',
+      [index, cast(note.direction, Int), note.kind, false], false, null, [note]);
   }
 
   public function updateGlobals(script:PsychLuaScript):Void
@@ -609,11 +638,39 @@ class PsychLuaHost
           if (holdSteps.get(hold) == step) continue;
           holdSteps.set(hold, step);
           call(strumline == game.playerStrumline ? 'goodNoteHit' : 'opponentNoteHit',
-            [notes().indexOf(hold), cast(hold.noteDirection, Int), hold.noteData?.kind ?? '', true]);
+            [liveNoteIndex(hold), cast(hold.noteDirection, Int), hold.noteData?.kind ?? '', true], false, null, [hold]);
         }
       }
     }
     call('onUpdatePost', [elapsed]);
+  }
+
+  public function liveNoteIndex(target:FlxSprite):Int
+  {
+    final opponent = game.opponentStrumline;
+    final player = game.playerStrumline;
+    var index = 0;
+    if (opponent != null) for (note in opponent.notes.members) if (note != null && note.alive)
+    {
+      if (note == target) return index;
+      index++;
+    }
+    if (player != null) for (note in player.notes.members) if (note != null && note.alive)
+    {
+      if (note == target) return index;
+      index++;
+    }
+    if (opponent != null) for (note in opponent.holdNotes.members) if (note != null && note.alive)
+    {
+      if (note == target) return index;
+      index++;
+    }
+    if (player != null) for (note in player.holdNotes.members) if (note != null && note.alive)
+    {
+      if (note == target) return index;
+      index++;
+    }
+    return -1;
   }
 
   public function notes():Array<FlxSprite>
@@ -682,6 +739,12 @@ class PsychLuaHost
 
   public function releaseOwned(script:PsychLuaScript):Void
   {
+    for (name in [for (name => entry in globalCallbacks) if (entry.owner == script) name])
+    {
+      final binding = globalCallbacks.get(name);
+      for (target in scripts) if (target != script) target.removeGlobalCallback(name, binding.callback);
+      globalCallbacks.remove(name);
+    }
     for (hscript in hscripts.copy()) if (hscript.owner == script) unloadHScript(hscript.origin);
     for (tag in [for (tag => owner in tweenOwners) if (owner == script) tag])
     { tweens.get(tag)?.cancel(); tweens.remove(tag); tweenOwners.remove(tag); }
@@ -702,6 +765,32 @@ class PsychLuaHost
       else if (Reflect.getProperty(container, 'members') != null) container.remove(object, true);
     }
     containers.remove(tag);
+  }
+
+  public function registerGlobalCallback(name:String, callback:Dynamic, owner:PsychLuaScript, ?source:PsychLuaHScript):Void
+  {
+    if (disposed || unloading || owner == null || owner.closed || owner.isDisposed || owner.host != this)
+      throw 'Cannot register a global callback for an inactive script: $name';
+    if (source != null && (source.owner != owner || source.isDisposed))
+      throw 'Cannot register a global callback for an inactive HScript: $name';
+    if (name == '' || !Reflect.isFunction(callback)) throw 'Invalid global callback: $name';
+    globalCallbacks.set(name, {callback: callback, owner: owner, source: source});
+    for (target in scripts) target.registerGlobalCallback(name, callback);
+  }
+
+  public function releaseHScriptCallbacks(source:PsychLuaHScript):Void
+  {
+    for (name in [for (name => entry in globalCallbacks) if (entry.source == source) name])
+    {
+      final binding = globalCallbacks.get(name);
+      for (target in scripts) target.removeGlobalCallback(name, binding.callback);
+      globalCallbacks.remove(name);
+    }
+  }
+
+  public function installGlobalCallbacks(script:PsychLuaScript):Void
+  {
+    for (name => binding in globalCallbacks) script.registerGlobalCallback(name, binding.callback);
   }
 
   public function report(message:String):Void
@@ -737,6 +826,7 @@ class PsychLuaHost
     characterCache.clear();
     characterColors.clear();
     variables.clear();
+    globalCallbacks.clear();
     holdSteps.clear();
     if (errorText != null) { game.remove(errorText, true); errorText.destroy(); errorText = null; }
   }

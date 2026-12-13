@@ -8,6 +8,15 @@ import funkin.util.mobile.InAppPurchasesUtil;
 #end
 import funkin.save.Save;
 import funkin.util.WindowUtil;
+import funkin.util.WindowUtil.NVIDIAReflex;
+#if lime_bgfx
+import lime.graphics.bgfx.BGFXRendererType;
+#end
+#if android
+import extension.androidtools.os.Build;
+import extension.androidtools.os.Build.VERSION;
+import extension.androidtools.os.Build.VERSION_CODES;
+#end
 import funkin.util.HapticUtil.HapticsMode;
 import funkin.ui.debug.FunkinDebugDisplay.DebugDisplayMode;
 #if FEATURE_DISCORD_RPC
@@ -267,6 +276,78 @@ class Preferences
     return result;
   }
 
+  public static var ghostTapping(get, set):String;
+
+  static function get_ghostTapping():String
+  {
+    final value = Save?.instance?.options?.ghostTapping ?? #if FEATURE_GHOST_TAPPING 'Smart' #else 'Off' #end;
+    return value == 'Smart' || value == 'On' ? value : 'Off';
+  }
+
+  static function set_ghostTapping(value:String):String
+  {
+    final result = value == 'Smart' || value == 'On' ? value : 'Off';
+    Save.instance.options.ghostTapping = result;
+    Save.system.flush();
+    return result;
+  }
+
+  public static var noteSplashes(get, set):Bool;
+
+  static function get_noteSplashes():Bool
+  {
+    return Save?.instance?.options?.noteSplashes ?? true;
+  }
+
+  static function set_noteSplashes(value:Bool):Bool
+  {
+    Save.instance.options.noteSplashes = value;
+    Save.system.flush();
+    return value;
+  }
+
+  public static var editorAccent(get, set):String;
+
+  static function get_editorAccent():String
+  {
+    return Save?.instance?.options?.editorAccent ?? '';
+  }
+
+  static function set_editorAccent(value:String):String
+  {
+    Save.instance.options.editorAccent = value;
+    Save.system.flush();
+    return value;
+  }
+
+  public static var hotReloadMode(get, set):String;
+
+  static function get_hotReloadMode():String
+  {
+    return Save?.instance?.options?.hotReloadMode ?? 'all';
+  }
+
+  static function set_hotReloadMode(value:String):String
+  {
+    Save.instance.options.hotReloadMode = value;
+    Save.system.flush();
+    return value;
+  }
+
+  public static var holdCovers(get, set):Bool;
+
+  static function get_holdCovers():Bool
+  {
+    return Save?.instance?.options?.holdCovers ?? true;
+  }
+
+  static function set_holdCovers(value:Bool):Bool
+  {
+    Save.instance.options.holdCovers = value;
+    Save.system.flush();
+    return value;
+  }
+
   public static function isLowQualityMinimal():Bool
   {
     return lowQualityMode == 'Minimal' || lowQualityMode == 'Max';
@@ -424,6 +505,25 @@ class Preferences
   }
 
   /**
+   * If enabled, the game compacts its memory after each screen change.
+   * @default `true`
+   */
+  public static var memoryCleanup(get, set):Bool;
+
+  static function get_memoryCleanup():Bool
+  {
+    return Save?.instance?.options?.memoryCleanup ?? true;
+  }
+
+  static function set_memoryCleanup(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.memoryCleanup = value;
+    Save.system.flush();
+    return value;
+  }
+
+  /**
    * If enabled, the game will automatically launch in fullscreen on startup.
    * @default `true`
    */
@@ -482,7 +582,11 @@ class Preferences
       case 'On':
         lime.ui.WindowVSyncMode.ON;
       case 'Adaptive':
+        #if lime_bgfx
+        lime.ui.WindowVSyncMode.OFF;
+        #else
         lime.ui.WindowVSyncMode.ADAPTIVE;
+        #end
       default:
         lime.ui.WindowVSyncMode.OFF;
     };
@@ -503,7 +607,12 @@ class Preferences
       case lime.ui.WindowVSyncMode.ON:
         string = 'On';
       case lime.ui.WindowVSyncMode.ADAPTIVE:
+        #if lime_bgfx
+        value = lime.ui.WindowVSyncMode.OFF;
+        string = 'Off';
+        #else
         string = 'Adaptive';
+        #end
       default:
         string = 'Off';
     };
@@ -516,6 +625,160 @@ class Preferences
     return value;
     #end
   }
+
+  /**
+   * The NVIDIA Reflex Low Latency mode used on supported hardware.
+   * @default `OFF`
+   */
+  public static var nvReflex(get, set):NVIDIAReflex;
+
+  static function get_nvReflex():NVIDIAReflex
+  {
+    #if (mobile || web)
+    return NVIDIAReflex.OFF;
+    #else
+    return switch (Save?.instance?.options?.nvReflex ?? 'Off')
+    {
+      case 'On':
+        NVIDIAReflex.ON;
+      case 'Boost':
+        NVIDIAReflex.BOOST;
+      default:
+        NVIDIAReflex.OFF;
+    };
+    #end
+  }
+
+  static function set_nvReflex(value:NVIDIAReflex):NVIDIAReflex
+  {
+    #if (mobile || web)
+    return NVIDIAReflex.OFF;
+    #else
+    var string = switch (value)
+    {
+      case NVIDIAReflex.ON:
+        'On';
+      case NVIDIAReflex.BOOST:
+        'Boost';
+      default:
+        'Off';
+    };
+
+    WindowUtil.setReflexMode(value);
+
+    var save:Save = Save.instance;
+    save.options.nvReflex = string;
+    Save.system.flush();
+    return value;
+    #end
+  }
+
+  #if lime_bgfx
+  /**
+   * The renderers to exclude from the list.
+  **/
+  static final BLACKLISTED_RENDERERS:Array<BGFXRendererType> = [
+    #if mac BGFXRendererType.VULKAN, #end // does not work without libMoltenVk.dylib which we don't ship
+    BGFXRendererType.DIRECT3D12, // actually slower, unstable, and we actually don't need it
+    BGFXRendererType.WEBGPU // no questions needed
+  ];
+
+  public static var renderer(get, set):String;
+
+  static function get_renderer():String
+  {
+    var value:String = Save?.instance?.options?.renderer ?? getRendererName(COUNT);
+
+    return getAvailableRendererNames().contains(value) ? value : getRendererName(COUNT);
+  }
+
+  static function set_renderer(value:String):String
+  {
+    if (!getAvailableRendererNames().contains(value)) value = getRendererName(COUNT);
+
+    var save:Save = Save.instance;
+    save.options.renderer = value;
+    save.flush();
+    return value;
+  }
+
+  public static function getAvailableRenderers():Array<BGFXRendererType>
+  {
+    #if (lime_cffi && !macro)
+    @:privateAccess
+    var supported:Array<BGFXRendererType> = lime._internal.backend.native.NativeCFFI.lime_bgfx_get_supported_renderers();
+    for (renderer in BLACKLISTED_RENDERERS) supported.remove(renderer);
+    return [BGFXRendererType.COUNT].concat(supported.filter((type) -> getRendererName(type) != 'N/A'));
+    #else
+    return [];
+    #end
+  }
+
+  public static function getAvailableRendererNames():Array<String>
+  {
+    return[for (type in getAvailableRenderers()) getRendererName(type)];
+  }
+
+  /**
+   * Set the renderer that the game would use.
+   * Must be called before the window is created.
+   */
+  public static function applyRenderer(value:String):Void
+  {
+    if (getRendererType(value) != COUNT) lime.system.System.setHint('LIME_BGFX_RENDERER', value.toLowerCase());
+    #if android
+    else
+    {
+      var isMT:Bool = false;
+      if (VERSION.SDK_INT >= VERSION_CODES.S) isMT = Build.SOC_MANUFACTURER.toLowerCase().startsWith('mediatek');
+      else
+        isMT = Build.HARDWARE.toLowerCase().startsWith('mt');
+
+      if (isMT) lime.system.System.setHint('LIME_BGFX_RENDERER', 'opengles');
+    }
+    #end
+  }
+
+  public static function getRendererName(value:BGFXRendererType):String
+  {
+    return switch (value)
+    {
+      case DIRECT3D11:
+        'Direct3D11';
+      case METAL:
+        'Metal';
+      case OPENGLES:
+        'OpenGLES';
+      case OPENGL:
+        'OpenGL';
+      case VULKAN:
+        'Vulkan';
+      case COUNT:
+        'Auto';
+      default:
+        'N/A';
+    };
+  }
+
+  public static function getRendererType(value:String):BGFXRendererType
+  {
+    return switch (value)
+    {
+      case 'Direct3D11':
+        DIRECT3D11;
+      case 'Metal':
+        METAL;
+      case 'OpenGLES':
+        OPENGLES;
+      case 'OpenGL':
+        OPENGL;
+      case 'Vulkan':
+        VULKAN;
+      default:
+        COUNT;
+    };
+  }
+  #end
 
   public static var unlockedFramerate(get, set):Bool;
 
@@ -681,9 +944,14 @@ class Preferences
 
     toggleFramerateCap(Preferences.unlockedFramerate);
 
+    #if !(mobile || web)
+    WindowUtil.setReflexMode(Preferences.nvReflex);
+    #end
+
     #if mobile
     // Apply the allowScreenTimeout setting.
     lime.system.System.allowScreenTimeout = Preferences.screenTimeout;
+    applyRenderScale(Preferences.renderScale);
     #end
   }
 
@@ -765,6 +1033,31 @@ class Preferences
     return value;
   }
 
+  public static function getNoteColor(direction:Int):Int
+  {
+    var index:Int = direction % 4;
+    var colors:Null<Array<Int>> = Save?.instance?.options?.noteColors;
+    if (colors == null || colors.length != 4) return funkin.play.notes.NoteRgb.DEFAULT_BODY[index];
+    return colors[index] & 0xFFFFFF;
+  }
+
+  public static function setNoteColor(direction:Int, value:Int):Void
+  {
+    var colors:Null<Array<Int>> = Save.instance.options.noteColors;
+    if (colors == null || colors.length != 4) colors = funkin.play.notes.NoteRgb.DEFAULT_BODY.copy();
+    colors[direction % 4] = value & 0xFFFFFF;
+    Save.instance.options.noteColors = colors;
+    Save.system.flush();
+    funkin.play.notes.NoteRgb.refresh();
+  }
+
+  public static function resetNoteColors():Void
+  {
+    Save.instance.options.noteColors = funkin.play.notes.NoteRgb.DEFAULT_BODY.copy();
+    Save.system.flush();
+    funkin.play.notes.NoteRgb.refresh();
+  }
+
   public static var arrowTransparency(get, set):Int;
 
   static function get_arrowTransparency():Int
@@ -799,6 +1092,84 @@ class Preferences
     save.mobileOptions.screenTimeout = value;
     Save.system.flush();
     return value;
+  }
+
+  public static inline final RENDER_SCALE_NATIVE:Int = 0;
+  public static inline final RENDER_SCALE_QUALITY:Int = 1;
+  public static inline final RENDER_SCALE_BALANCED:Int = 2;
+  public static inline final RENDER_SCALE_PERFORMANCE:Int = 3;
+
+  /**
+   * How much each quality steps down resolution.
+   */
+  public static inline final RENDER_SCALE_STEP:Float = 1.2;
+
+  /**
+   * The resolution multiplier quality level the game renders at.
+   * Falls back to `detectedRenderScale` if the user has not picked one.
+   */
+  public static var renderScale(get, set):Int;
+
+  static function get_renderScale():Int
+  {
+    return Save?.instance?.mobileOptions?.renderScale ?? detectedRenderScale;
+  }
+
+  /**
+   * The fraction of the native resolution the game currently renders at.
+   */
+  public static var renderScaleFactor(get, never):Float;
+
+  static function get_renderScaleFactor():Float
+  {
+    return getRenderScaleFactor(renderScale);
+  }
+
+  /**
+   * The default render scale based on the device's performance tier.
+   */
+  public static var detectedRenderScale(get, never):Int;
+
+  static function get_detectedRenderScale():Int
+  {
+    return switch (funkin.util.mobile.DeviceTierUtil.tier)
+    {
+      case LOW:
+        RENDER_SCALE_BALANCED;
+      case MID:
+        RENDER_SCALE_QUALITY;
+      case HIGH:
+        RENDER_SCALE_NATIVE;
+    }
+  }
+
+  static function set_renderScale(value:Int):Int
+  {
+    var save:Save = Save.instance;
+    save.mobileOptions.renderScale = value;
+    Save.system.flush();
+    applyRenderScale(value);
+    return value;
+  }
+
+  /**
+   * Returns the fraction of the native resolution for a quality level.
+   */
+  public static function getRenderScaleFactor(id:Int):Float
+  {
+    final nativeHeight:Float = lime.system.System.getDisplay(0).currentMode.height;
+    return (nativeHeight / Math.pow(RENDER_SCALE_STEP, id)) / nativeHeight;
+  }
+
+  public static function applyRenderScale(id:Int):Void
+  {
+    final hint:String = Std.string(getRenderScaleFactor(id));
+
+    #if ios
+    lime.system.System.setHint('IOS_RENDER_SCALE', hint);
+    #elseif android
+    lime.system.System.setHint('ANDROID_RENDER_SCALE', hint);
+    #end
   }
   #end
 

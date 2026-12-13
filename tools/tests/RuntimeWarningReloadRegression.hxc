@@ -1,0 +1,48 @@
+import flixel.FlxG;
+import funkin.modding.module.Module;
+import funkin.modding.PolymodHandler;
+import funkin.save.Save;
+import funkin.util.FileUtil;
+import funkin.util.FileUtil.FileWriteMode;
+import funkin.ui.transition.preload.hotreload.HotReloadState;
+import funkin.ui.options.ModPhotosensitivityWarningState;
+import haxe.Json;
+
+class RuntimeWarningReloadRegression extends Module
+{
+  var elapsed = 0.0;
+  var started = false;
+  public function new() { super('runtime-warning-reload-regression', 500); }
+  override function onUpdate(event)
+  {
+    elapsed += event.elapsed;
+    if (started || elapsed < 2) return;
+    started = true;
+    FlxG.autoPause = false;
+    var path = 'mods/psych-lua-test/_polymod_meta.json';
+    var metadata = Json.parse(FileUtil.readStringFromPath(path));
+    if (metadata.metadata.photosensitivityWarning == 'true') return;
+    metadata.metadata.photosensitivityWarning = 'true';
+    FileUtil.writeStringToPath(path, Json.stringify(metadata), FileWriteMode.Force);
+    Save.instance.enabledModIds.value = PolymodHandler.loadedModIds.copy();
+    PolymodHandler.getAllModsIncludingIncompatible(true);
+    var frames = 0;
+    var observer = null;
+    var engine = FlxG;
+    var warningType = ModPhotosensitivityWarningState;
+    var stdType = Std;
+    observer = function()
+    {
+      var state = engine.state;
+      if (!stdType.isOfType(state, warningType)) return;
+      frames++;
+      if (frames != 60) return;
+      trace('RUNTIME_WARNING_INPUT_PROBE: active=' + state.active + ', elapsed=' + state.elapsedTime
+        + ', ready=' + state.inputReady + ', keys=' + engine.keys.enabled + ', mouse=' + engine.mouse.enabled);
+      engine.signals.postUpdate.remove(observer);
+    };
+    FlxG.signals.postUpdate.add(observer);
+    trace('RUNTIME_WARNING_RELOAD_STARTED');
+    FlxG.switchState(() -> new HotReloadState());
+  }
+}

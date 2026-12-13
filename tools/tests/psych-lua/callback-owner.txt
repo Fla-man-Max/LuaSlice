@@ -1,0 +1,7 @@
+function onCreate() {
+    createCallback('localCleanupProbe', function() return 51);
+    createGlobalCallback('luaFunctionProbe', function() return 61);
+    createGlobalCallback('luaReplacementProbe', function() return 62);
+    createGlobalCallback('callbackCleanupProbe', function() return 41);
+    createGlobalCallback('getHealth', function() return 123);
+}

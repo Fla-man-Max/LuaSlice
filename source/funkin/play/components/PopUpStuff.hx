@@ -20,7 +20,21 @@ class PopUpStuff extends FlxTypedGroup<FunkinSprite>
    * Offsets that are applied to all elements, independent of the note style.
    * Used to allow scripts to reposition the elements.
    */
-  var offsets:Array<Int> = [0, 0];
+  public var offsets:Array<Int> = [0, 0];
+
+  public var ratingOffsets:Array<Int> = [0, 0];
+
+  public var comboOffsets:Array<Int> = [0, 0];
+
+  public var ratingScale:Float = 1.0;
+
+  public var comboScale:Float = 1.0;
+
+  public var showRating:Bool = true;
+
+  public var showCombo:Bool = true;
+
+  public var stayTime:Float = 1.0;
 
   override public function new(noteStyle:NoteStyle)
   {
@@ -31,6 +45,25 @@ class PopUpStuff extends FlxTypedGroup<FunkinSprite>
 
   var judgementPool:Map<String, Array<FunkinSprite>> = [];
   var comboNumPool:Map<Int, Array<FunkinSprite>> = [];
+  var comboWordPool:Array<FunkinSprite> = [];
+
+  function acquireComboWordSprite():Null<FunkinSprite>
+  {
+    if (comboWordPool.length > 0) return resetPooledSprite(comboWordPool.pop());
+    var word:Null<FunkinSprite> = noteStyle.buildComboWordSprite();
+    if (word != null && comboScale != 1.0)
+    {
+      word.scale.scale(comboScale);
+      word.updateHitbox();
+    }
+    return word;
+  }
+
+  function releaseComboWordSprite(sprite:FunkinSprite):Void
+  {
+    remove(sprite, true);
+    comboWordPool.push(sprite);
+  }
 
   function acquireJudgementSprite(rating:String):Null<FunkinSprite>
   {
@@ -39,6 +72,11 @@ class PopUpStuff extends FlxTypedGroup<FunkinSprite>
 
     var sprite:Null<FunkinSprite> = noteStyle.buildJudgementSprite(rating);
     if (sprite == null) return null;
+    if (ratingScale != 1.0)
+    {
+      sprite.scale.scale(ratingScale);
+      sprite.updateHitbox();
+    }
 
     if (pool == null) judgementPool.set(rating, []);
     return sprite;
@@ -63,6 +101,11 @@ class PopUpStuff extends FlxTypedGroup<FunkinSprite>
 
     var sprite:Null<FunkinSprite> = noteStyle.buildComboNumSprite(digit);
     if (sprite == null) return null;
+    if (comboScale != 1.0)
+    {
+      sprite.scale.scale(comboScale);
+      sprite.updateHitbox();
+    }
 
     if (pool == null) comboNumPool.set(digit, []);
 
@@ -111,10 +154,17 @@ class PopUpStuff extends FlxTypedGroup<FunkinSprite>
       }
     }
     comboNumPool.clear();
+
+    for (sprite in comboWordPool)
+    {
+      sprite.destroy();
+    }
+    comboWordPool = [];
   }
 
   public function displayRating(daRating:Null<String>)
   {
+    if (!showRating) return;
     if (daRating == null) daRating = "good";
 
     var rating:Null<FunkinSprite> = acquireJudgementSprite(daRating);
@@ -127,8 +177,8 @@ class PopUpStuff extends FlxTypedGroup<FunkinSprite>
     rating.y = (FlxG.camera.height * 0.45 - 60);
     rating.y -= rating.height / 2;
 
-    rating.x += offsets[0];
-    rating.y += offsets[1];
+    rating.x += offsets[0] + ratingOffsets[0];
+    rating.y += offsets[1] + ratingOffsets[1];
     var styleOffsets = noteStyle.getJudgementSpriteOffsets(daRating);
     rating.x += styleOffsets[0];
     rating.y += styleOffsets[1];
@@ -151,13 +201,14 @@ class PopUpStuff extends FlxTypedGroup<FunkinSprite>
       {
         releaseJudgementSprite(ratingKey, rating);
       },
-      startDelay: Conductor.instance.beatLengthMs * 0.001,
+      startDelay: Conductor.instance.beatLengthMs * 0.001 * stayTime,
       ease: fadeEase
     });
   }
 
   public function displayCombo(combo:Int = 0):Void
   {
+    if (!showCombo) return;
     var seperatedScore:Array<Int> = [];
     var tempCombo:Int = combo;
 
@@ -171,17 +222,19 @@ class PopUpStuff extends FlxTypedGroup<FunkinSprite>
 
     // seperatedScore.reverse();
 
+    var onesDigit:Null<FunkinSprite> = null;
     var daLoop:Int = 1;
     for (digit in seperatedScore)
     {
       var numScore:Null<FunkinSprite> = acquireComboNumSprite(digit);
       if (numScore == null) continue;
+      if (daLoop == 1) onesDigit = numScore;
 
-      numScore.x = (FlxG.width * 0.507) - (36 * daLoop) - 65;
+      numScore.x = (FlxG.width * 0.507) - (36 * comboScale * daLoop) - 65;
       numScore.y = (FlxG.camera.height * 0.44);
 
-      numScore.x += offsets[0];
-      numScore.y += offsets[1];
+      numScore.x += offsets[0] + comboOffsets[0];
+      numScore.y += offsets[1] + comboOffsets[1];
       var styleOffsets = noteStyle.getComboNumSpriteOffsets(digit);
       numScore.x += styleOffsets[0];
       numScore.y += styleOffsets[1];
@@ -204,11 +257,45 @@ class PopUpStuff extends FlxTypedGroup<FunkinSprite>
         {
           releaseComboNumSprite(digitKey, numScore);
         },
-        startDelay: Conductor.instance.beatLengthMs * 0.002,
+        startDelay: Conductor.instance.beatLengthMs * 0.002 * stayTime,
         ease: fadeEase
       });
 
       daLoop++;
     }
+
+    displayComboWord(onesDigit);
+  }
+
+  function displayComboWord(onesDigit:Null<FunkinSprite>):Void
+  {
+    if (onesDigit == null) return;
+
+    var word:Null<FunkinSprite> = acquireComboWordSprite();
+    if (word == null) return;
+
+    var styleOffsets = noteStyle.getComboWordSpriteOffsets();
+    word.x = onesDigit.x + onesDigit.width + 14 + styleOffsets[0];
+    word.y = onesDigit.y + (onesDigit.height - word.height) / 2 + styleOffsets[1];
+
+    word.acceleration.y = onesDigit.acceleration.y;
+    word.velocity.set(onesDigit.velocity.x, onesDigit.velocity.y);
+
+    word.graphic.destroyOnNoUse = false;
+
+    add(word);
+
+    var fadeEase = noteStyle.isComboWordSpritePixel() ? EaseUtil.stepped(2) : null;
+
+    FlxTween.tween(word, {
+      alpha: 0
+    }, 0.2, {
+      onComplete: function(tween:FlxTween)
+      {
+        releaseComboWordSprite(word);
+      },
+      startDelay: Conductor.instance.beatLengthMs * 0.002,
+      ease: fadeEase
+    });
   }
 }

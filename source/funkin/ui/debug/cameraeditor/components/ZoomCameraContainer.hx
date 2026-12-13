@@ -20,13 +20,11 @@ class ZoomCameraContainer extends BaseEventContainer
     bindFloatField(zoomCameraDuration, 'duration');
     bindFloatField(zoomCameraWidescreenScaleX, 'widescreenScaleX');
     bindFloatField(zoomCameraWidescreenScaleY, 'widescreenScaleY');
+    bindFormula(zoomCameraZoomLevel, 'zoom');
 
     zoomCameraEaseFrame.easeGraphPreview.registerEvent(UIEvent.CHANGE, function(_:UIEvent):Void
     {
-      copyFromPrimary('ease');
-      copyFromPrimary('easeDir');
-      updateCameraPreview();
-      updateBlockVisuals();
+      onEasePreviewChange();
     });
   }
 
@@ -46,12 +44,13 @@ class ZoomCameraContainer extends BaseEventContainer
     var modeType:String = primaryEvent.getString('mode') ?? ZoomCameraSongEvent.DEFAULT_MODE;
     if (modeType == 'stage')
     {
-      zoomCameraMode.selectedIndex = 0;
+      quietly(zoomCameraMode, () -> zoomCameraMode.selectedIndex = 0);
     }
     else if (modeType == 'direct')
     {
-      zoomCameraMode.selectedIndex = 1;
+      quietly(zoomCameraMode, () -> zoomCameraMode.selectedIndex = 1);
     }
+    rememberChoice(zoomCameraMode, modeType);
 
     var zoomShared:Bool = allMatch('zoom', ZoomCameraSongEvent.DEFAULT_ZOOM);
     markShared(zoomCameraZoomLevel, zoomShared);
@@ -65,6 +64,7 @@ class ZoomCameraContainer extends BaseEventContainer
 
     markShared(zoomCameraEaseFrame, allMatch('ease', SongEvent.DEFAULT_EASE) && allMatch('easeDir', SongEvent.DEFAULT_EASE_DIR));
     zoomCameraEaseFrame.easeGraphPreview.event = primaryEvent;
+    rememberEase();
     updateCameraPreview();
     updateBlockVisuals();
   }
@@ -95,6 +95,8 @@ class ZoomCameraContainer extends BaseEventContainer
   function onChange_zoomCameraZoomLevelSlider(_):Void
   {
     if (primaryEvent == null || zoomCameraZoomLevelSlider.disabled) return;
+    var sliderStep:Float = zoomCameraZoomLevelSlider.step ?? 0;
+    if (Math.abs(zoomCameraZoomLevelSlider.value - zoomCameraZoomLevel.value) < sliderStep / 2 + 0.0001) return;
     if (!isUserNumberChange(zoomCameraZoomLevelSlider, zoomCameraZoomLevelSlider.value)) return;
     var value:Float = zoomCameraZoomLevelSlider.value;
 
@@ -120,6 +122,7 @@ class ZoomCameraContainer extends BaseEventContainer
     var index:Int = zoomCameraMode.selectedIndex;
     var value:String = 'stage';
     if (index == 1) value = 'direct';
+    if (!isUserChoiceChange(zoomCameraMode, value)) return;
 
     setOnAll('mode', value);
     updateCameraPreview();

@@ -47,6 +47,7 @@ import luaslice.debug.CharacterEditorDrag;
 
 using flixel.util.FlxSpriteUtil;
 
+@:access(funkin.play.stage.Bopper)
 class DebugBoundingState extends FlxState
 {
   var bg:FlxBackdrop;

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<collapsible-dialog id="toolboxPreferences" title="Preferences" width="440" style="minHeight:200">
-	<tabview width="100%" height="360" styleName="full-width-buttons">
+<collapsible-dialog id="toolboxPreferences" title="Preferences" width="440" height="420">
+	<tabview width="100%" height="100%" styleName="full-width-buttons">
 		<scrollview width="100%" height="100%" contentWidth="100%" text="Display">
 			<vbox width="100%" style="spacing: 8px; padding-bottom: 8px;">
 			<hbox width="100%">
@@ -12,11 +12,25 @@
 					</data>
 				</dropdown>
 			</hbox>
+			<hbox width="100%">
+				<label text="Grid Appearance" verticalAlign="center" width="40%" />
+				<dropdown height="32" id="preferencesGridAppearance" width="60%" tooltip="Change grid visuals without changing note placement or timing.">
+					<data>
+						<item text="Preview 4" />
+						<item text="Classic (V-Slice)" />
+					</data>
+				</dropdown>
+			</hbox>
 			<checkbox id="preferencesNoteKindIndicators" text="Note kind indicators" tooltip="Show an indicator if a note is of a non-default kind." />
 			<checkbox id="preferencesSubtitles" text="Subtitles" tooltip="Show subtitles." />
-			<checkbox id="preferencesBeatLines" text="Beat lines" tooltip="Show a line on every beat, in addition to measure lines." />
-			<checkbox id="preferencesSnapLines" text="Snap lines" tooltip="Show a dim line on every snap of the current note snap." />
-			<checkbox id="preferencesCursorLine" text="Cursor snap line" tooltip="Show a line at the snap the cursor would place a note on." />
+			<frame text="Grid" width="100%">
+				<vbox width="100%" style="spacing: 8px;">
+					<checkbox id="preferencesBeatLines" text="Beat lines" tooltip="Show a line on every beat, in addition to measure lines." />
+					<checkbox id="preferencesBeatShading" text="Beat shading" tooltip="Shade every other beat darker, so beats are easier to tell apart." />
+					<checkbox id="preferencesSnapLines" text="Snap lines" tooltip="Show a dim line on every snap of the current note snap." />
+					<checkbox id="preferencesCursorLine" text="Cursor snap line" tooltip="Show a line at the snap the cursor would place a note on." />
+				</vbox>
+			</frame>
 			<checkbox id="preferencesConstantScroll" text="Constant scroll" tooltip="Scroll at a constant speed (regardless of Scroll Changes)." />
 			<vbox width="100%" style="spacing: 2px; padding-top: 4px;">
 				<label id="preferencesConstantScrollSpeedLabel" text="Constant scroll speed - 1.00x" />
@@ -58,7 +72,21 @@
 			</vbox>
 			</vbox>
 		</scrollview>
-		<vbox width="100%" text="Editing" style="spacing: 8px; padding-bottom: 8px;">
+		<scrollview width="100%" height="100%" contentWidth="100%" text="Editing">
+		<vbox width="100%" style="spacing: 8px; padding-bottom: 8px;">
+			<checkbox id="preferencesDoubleClickDelete" text="Double-click / double-tap to delete" />
+			<hbox width="100%" verticalAlign="center">
+				<label text="Auto-save interval (minutes)" width="65%" />
+				<number-stepper id="preferencesAutoSaveMinutes" min="1" max="60" step="1" width="35%" height="38" />
+			</hbox>
+			<hbox id="preferencesLongPressRow" width="100%" verticalAlign="center">
+				<label text="Long-press duration (seconds)" width="65%" />
+				<number-stepper id="preferencesLongPressDuration" min="1" max="2" step="0.1" width="35%" height="38" />
+			</hbox>
+			<hbox id="preferencesDragDistanceRow" width="100%" verticalAlign="center">
+				<label text="Touch drag distance (pixels)" width="65%" tooltip="Move this far before dragging. Larger values tolerate more finger movement." />
+				<number-stepper id="preferencesTouchDragDistance" min="4" max="32" step="1" width="35%" height="38" />
+			</hbox>
 			<hbox width="100%">
 				<label text="Live input" verticalAlign="center" width="40%" />
 				<dropdown height="32" id="preferencesLiveInput" width="60%">
@@ -66,6 +94,8 @@
 						<item text="None" />
 						<item text="Number Keys" />
 						<item text="WASD+Arrows" />
+						<item text="Number Keys (Condensed)" />
+						<item text="WASD (Condensed)" />
 					</data>
 				</dropdown>
 			</hbox>
@@ -78,6 +108,7 @@
 				</dropdown>
 			</hbox>
 		</vbox>
+		</scrollview>
 		<scrollview width="100%" height="100%" contentWidth="100%" text="Audio">
 				<vbox width="100%" style="spacing: 8px; padding-bottom: 8px;">
 					<checkbox id="preferencesThemeMusic" text="Play theme music" />
@@ -91,22 +122,22 @@
 					</vbox>
 					<label text="Vocals" />
 					<hbox width="100%" style="spacing: 24px;">
-						<vbox width="47%" style="spacing: 2px; padding-top: 4px;">
+						<vbox width="50%" style="spacing: 2px; padding-top: 4px;">
 							<label id="preferencesLabelVolumeVocalsOpponent" text="Opponent - 100%" />
 							<slider step="1" styleName="compact" id="preferencesVolumeVocalsOpponent" width="100%" majorTicks="10" minorTicks="5" pos="100" tooltip="Right click to mute or unmute." />
 						</vbox>
-						<vbox width="47%" style="spacing: 2px; padding-top: 4px;">
+						<vbox width="50%" style="spacing: 2px; padding-top: 4px;">
 							<label id="preferencesLabelVolumeVocalsPlayer" text="Player - 100%" />
 							<slider step="1" styleName="compact" id="preferencesVolumeVocalsPlayer" width="100%" majorTicks="10" minorTicks="5" pos="100" tooltip="Right click to mute or unmute." />
 						</vbox>
 					</hbox>
 					<label text="Hitsounds" />
 					<hbox width="100%" style="spacing: 24px;">
-						<vbox width="47%" style="spacing: 2px; padding-top: 4px;">
+						<vbox width="50%" style="spacing: 2px; padding-top: 4px;">
 							<label id="preferencesLabelVolumeHitsoundOpponent" text="Opponent - 100%" />
 							<slider step="1" styleName="compact" id="preferencesVolumeHitsoundOpponent" width="100%" majorTicks="10" minorTicks="5" pos="100" tooltip="Right click to mute or unmute." />
 						</vbox>
-						<vbox width="47%" style="spacing: 2px; padding-top: 4px;">
+						<vbox width="50%" style="spacing: 2px; padding-top: 4px;">
 							<label id="preferencesLabelVolumeHitsoundPlayer" text="Player - 100%" />
 							<slider step="1" styleName="compact" id="preferencesVolumeHitsoundPlayer" width="100%" majorTicks="10" minorTicks="5" pos="100" tooltip="Right click to mute or unmute." />
 						</vbox>

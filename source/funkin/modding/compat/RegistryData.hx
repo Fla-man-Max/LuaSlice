@@ -8,67 +8,14 @@ import funkin.util.SerializerUtil;
  * Represents an old location for a registry's entries.
  * We should check these locations in case there's an outdated mod installed.
  */
-typedef RegistryCompatPath =
-{
-  path:String,
-  nestedEntries:Bool
-}
+typedef RegistryCompatPath = luaslice.modding.LegacyRegistryPaths.RegistryCompatPath;
 
 /**
  * Utility functions for retrieving registry data, focused on providing compatibility with older versions.
  */
 class RegistryData
 {
-  static final REGISTRY_COMPAT_PATHS:Map<String, Array<RegistryCompatPath>> = [
-    'gameplay/dialogue/boxes/' => [{
-      path: 'data/dialogue/boxes/',
-      nestedEntries: false
-    }],
-    'gameplay/dialogue/conversations/' => [{
-      path: 'data/dialogue/conversations/',
-      nestedEntries: false
-    }],
-    'gameplay/dialogue/speakers/' => [{
-      path: 'data/dialogue/speakers/',
-      nestedEntries: false
-    }],
-    'gameplay/playable-characters/' => [{
-      path: 'data/players/',
-      nestedEntries: false
-    }],
-    'gameplay/characters/' => [{
-      path: 'data/characters/',
-      nestedEntries: false
-    }],
-    'gameplay/stages/' => [{
-      path: 'data/stages/',
-      nestedEntries: false
-    }],
-    'gameplay/songs/' => [{
-      path: 'data/songs/',
-      nestedEntries: true
-    }],
-    'gameplay/notestyles/' => [{
-      path: 'data/notestyles/',
-      nestedEntries: false
-    }],
-    'ui/freeplay/albums/' => [{
-      path: 'data/ui/freeplay/albums/',
-      nestedEntries: false
-    }],
-    'ui/freeplay/styles/' => [{
-      path: 'data/ui/freeplay/styles/',
-      nestedEntries: false
-    }],
-    'ui/loading/stickers/stickerpacks/' => [{
-      path: 'data/stickerpacks/',
-      nestedEntries: false
-    }],
-    'ui/story-mode/levels/' => [{
-      path: 'data/levels/',
-      nestedEntries: false
-    }]
-  ];
+  static final REGISTRY_COMPAT_PATHS:Map<String, Array<RegistryCompatPath>> = luaslice.modding.LegacyRegistryPaths.COMPAT_PATHS;
   static final REGISTRY_ASSET_BLACKLIST:Array<String> = ['Animation', 'spritemap1'];
   static final VALIDATE:Bool = false;
 
@@ -175,7 +122,7 @@ class RegistryData
 
     // JSON _merge Patches for the main path were applied automatically by Polymod.
     // Apply _merge Patches for compatibility paths.
-    for (path in compatDataFilePaths)
+    for (path in (canonicalRegistryPatches() ? [] : compatDataFilePaths))
     {
       var compatEntryFilePath = funkin.assets.Paths.json(path.nestedEntries ? '${path.path}${id}/${id}${suffix}' : '${path.path}${id}${suffix}', VALIDATE);
 
@@ -203,5 +150,15 @@ class RegistryData
     var mergedStr:String = Polymod.assetLibrary.mergeAndAppendText(id, baseDataStr);
 
     return mergedStr;
+  }
+
+  static function canonicalRegistryPatches():Bool
+  {
+    #if sys
+    @:privateAccess final library = Polymod.assetLibrary;
+    return library != null && Std.isOfType(library.fileSystem, luaslice.modding.LegacyAssetFileSystem);
+    #else
+    return false;
+    #end
   }
 }

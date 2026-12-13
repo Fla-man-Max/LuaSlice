@@ -38,7 +38,9 @@ class LoadingState extends MusicBeatSubState
   var target:TransitionTarget;
   var params:TransitionParams;
   var loadingStagesDone:Int = 0;
+
   public var currentProgress(default, null):Float = 0.0; // [0.0, 1.0]
+
   var completionStarted:Bool = false;
   var transitionCancelled:Bool = false;
   var previousPersistentUpdate:Bool = true;
@@ -88,6 +90,19 @@ class LoadingState extends MusicBeatSubState
       {
         _parentState.persistentDraw = false;
       }
+
+      // Kill any camera flash from the previous state.
+      FlxG.camera.stopFlash();
+    }
+  }
+
+  override public function transitionIn():Void
+  {
+    super.transitionIn();
+
+    if (hasTransIn)
+    {
+      persistentUpdate = true;
     }
   }
 
@@ -123,6 +138,17 @@ class LoadingState extends MusicBeatSubState
     FlxG.state.persistentDraw = previousPersistentDraw;
 
     close();
+  }
+
+  override public function destroy():Void
+  {
+    if (!completionStarted && !transitionCancelled)
+    {
+      transitionCancelled = true;
+      FunkinAssetCache.instance.cancelPurgeCycle();
+    }
+
+    super.destroy();
   }
 
   function startAssetLoading():Void
@@ -270,7 +296,15 @@ class LoadingState extends MusicBeatSubState
     // Get the list of assets needed for this state,
     // plus the assets that should always stay loaded across states.
     trace('[LOADING] Getting sound list...');
+
+    var musicQuery:Array<AssetPath> = params.assetQuery == null ? [] : params.assetQuery(MUSIC);
+    #if FEATURE_STREAMED_AUDIO
+    var soundsToLoad:Array<AssetPath> = params.assetQuery == null ? [] : params.assetQuery(SOUND).filter(item -> !musicQuery.contains(item));
+    #else
     var soundsToLoad:Array<AssetPath> = params.assetQuery == null ? [] : params.assetQuery(SOUND);
+
+    soundsToLoad.appendUnique(musicQuery);
+    #end
     trace('[LOADING] Got list of ${soundsToLoad.length} total sounds.');
     if (soundsToLoad.length == 0)
     {
@@ -306,10 +340,40 @@ class LoadingState extends MusicBeatSubState
         }
       }
 
+      #if FEATURE_STREAMED_AUDIO
+      // cached bytes for audio streaming, temp.
+      var bytedFuture:Future<Array<Future<Bool>>> = Assets.cacheAllBytes(musicQuery);
+
+      bytedFuture.onComplete((loadedStreams:Array<Future<Bool>>) ->
+      {
+        for (loadedStream in loadedStreams)
+        {
+          if (loadedStream.isError)
+          {
+            trace('[LOADING] Error loading streamed sound: ${loadedStream.error}');
+            error++;
+          }
+          else if (!loadedStream.isComplete)
+          {
+            trace('HUH? Asset loading is not complete...');
+          }
+          else
+          {
+            success++;
+          }
+        }
+
+        trace('[LOADING] Finished loading ${success}/${success + error} sounds.');
+
+        loadingStagesDone += 1;
+        loadText();
+      });
+      #else
       trace('[LOADING] Finished loading ${success}/${success + error} sounds.');
 
       loadingStagesDone += 1;
       loadText();
+      #end
     });
   }
 

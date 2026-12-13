@@ -26,7 +26,7 @@ class LuaMenuManager
 
   public function createMenu(tag:String, items:Array<String>, x:Float, y:Float, width:Float, camera:String, normalColor:FlxColor, selectedColor:FlxColor):Bool
   {
-    var targetState = FlxG.state;
+    var targetState = owner.getHostState();
     if (tag == '' || items.length == 0 || targetState == null) return false;
 
     removeMenu(tag);
@@ -59,7 +59,7 @@ class LuaMenuManager
 
   public function createImageMenu(tag:String, items:Array<String>, x:Float, y:Float, spacing:Float, camera:String, config:Dynamic):Bool
   {
-    var targetState = FlxG.state;
+    var targetState = owner.getHostState();
     if (tag == '' || items.length == 0 || targetState == null) return false;
 
     removeMenu(tag);
@@ -193,7 +193,7 @@ class LuaMenuManager
   {
     var menu = menus.get(tag);
     if (menu == null) return false;
-    FlxG.state?.remove(menu.group, true);
+    owner.getHostState()?.remove(menu.group, true);
     menu.group.destroy();
     menus.remove(tag);
     return true;

@@ -1019,7 +1019,7 @@ class StageEditorState extends UIState
   {
     if (!dialogs.exists(type)) return;
 
-    dialogs[type].refresh();
+    dialogs[type].refreshToolbox();
   }
 
   public function toggleDialog(type:StageEditorDialogType, show:Bool = true)

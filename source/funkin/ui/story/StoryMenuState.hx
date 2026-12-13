@@ -178,6 +178,7 @@ class StoryMenuState extends MusicBeatState
 
   override function create():Void
   {
+    smoothTransition = true;
     super.create();
 
     currentLevel = LevelRegistry.instance.fetchEntry(Constants.DEFAULT_LEVEL) ?? LevelRegistry.instance.fetchEntry(levelList[0]);
@@ -218,6 +219,7 @@ class StoryMenuState extends MusicBeatState
     // x on tracklistText is set/updated later, we dont need to init it
     tracklistText.x = 0;
     tracklistText.y = levelBackground.x + levelBackground.height + 100;
+    tracklistY = tracklistText.y;
     tracklistText.text = 'Tracks';
     tracklistText.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 32);
     tracklistText.alignment = CENTER;
@@ -309,11 +311,12 @@ class StoryMenuState extends MusicBeatState
 
   function playMenuMusic():Void
   {
-    FunkinSound.playMusic('ui/main-menu/freaky-menu/freaky-menu', {
+    FunkinSound.playMusicTrack(funkin.assets.Paths.music('ui/main-menu/freaky-menu'), {
       overrideExisting: true,
-      restartTrack: false,
+      forceRestart: false,
       // Continue playing this music between states, until a different music track gets played.
-      persist: true
+      persist: true,
+      stream: true
     });
   }
 
@@ -379,11 +382,10 @@ class StoryMenuState extends MusicBeatState
       var level:Null<Level> = LevelRegistry.instance.fetchEntry(levelId);
       if (level == null || !level.isVisible()) continue;
 
-      // TODO: Readd lock icon if unlocked is false.
-
       var levelTitleItem:LevelTitle = new LevelTitle(0, Std.int(levelBackground.y + levelBackground.height + 10), level);
       levelTitleItem.targetY = ((levelTitleItem.height + 20) * levelIndex);
       levelTitleItem.screenCenter(X);
+      if (!level.isUnlocked()) levelTitleItem.showLock();
       levelTitles.add(levelTitleItem);
     }
   }
@@ -553,18 +555,26 @@ class StoryMenuState extends MusicBeatState
       if (index == currentIndex)
       {
         currentLevelTitle = item;
-        item.alpha = 1.0;
+        item.targetAlpha = 1.0;
       }
       else
       {
-        item.alpha = 0.6;
+        item.targetAlpha = 0.0;
       }
     }
 
-    if (currentIndex != prevIndex) FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu').toFlxSoundAsset(), 0.4);
+    if (currentIndex != prevIndex) FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {
+      volume: 0.4
+    });
 
     repositionTitles();
     updateText();
+    if (currentIndex != prevIndex || change == 0)
+    {
+      slideIn(levelTitleText, 10, 0.7, -20);
+      slideIn(scoreText, 10, 1, -20);
+      slideIn(tracklistText, tracklistY, 1, 30);
+    }
     updateBackground(previousLevelId);
     updateProps();
     refresh();
@@ -604,7 +614,9 @@ class StoryMenuState extends MusicBeatState
     if (hasChanged)
     {
       buildDifficultySprite();
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu').toFlxSoundAsset(), 0.4);
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {
+        volume: 0.4
+      });
       // Disable the funny music thing for now.
       // funnyMusicThing();
     }
@@ -635,7 +647,7 @@ class StoryMenuState extends MusicBeatState
   {
     if (!(currentLevel?.isUnlocked() ?? false))
     {
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu').toFlxSoundAsset());
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/cancel-menu'));
       return;
     }
 
@@ -643,7 +655,7 @@ class StoryMenuState extends MusicBeatState
 
     selectedLevel = true;
 
-    FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu').toFlxSoundAsset());
+    FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/confirm-menu'));
 
     if (currentLevelTitle != null)
     {
@@ -798,6 +810,16 @@ class StoryMenuState extends MusicBeatState
     refresh();
   }
 
+  var tracklistY:Float = 0;
+
+  function slideIn(text:FlxText, toY:Float, toAlpha:Float, fromOffset:Float):Void
+  {
+    FlxTween.cancelTweensOf(text);
+    text.alpha = 0;
+    text.y = toY + fromOffset;
+    FlxTween.tween(text, {y: toY, alpha: toAlpha}, 0.4, {ease: FlxEase.quartOut});
+  }
+
   function updateText():Void
   {
     tracklistText.text = 'TRACKS\n\n';
@@ -822,7 +844,7 @@ class StoryMenuState extends MusicBeatState
       assetQuery: MainMenuState.queryAssets,
       transition: BlackScreen(Fade(North), Fade(South)),
     });
-    FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu').toFlxSoundAsset());
+    FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/cancel-menu'));
   }
 
   /**

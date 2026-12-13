@@ -3,6 +3,39 @@ package funkin.util.macro;
 #if macro
 class AssetMacro
 {
+  public static macro function buildPolymodPaths():Array<haxe.macro.Expr.Field>
+  {
+    final fields = haxe.macro.Context.getBuildFields();
+    if (!haxe.macro.Context.defined('sys')) return fields;
+    for (field in fields)
+    {
+      if (field.name != 'file') continue;
+      switch (field.kind)
+      {
+        case FFun(func):
+          if (func.expr == null || !Lambda.exists(func.args, argument -> argument.name == 'modDir'))
+            haxe.macro.Context.error('Unsupported Polymod asset path signature.', field.pos);
+          func.expr = resolvePolymodReturns(func.expr);
+          return fields;
+        default:
+          haxe.macro.Context.error('Polymod asset path resolver must be a function.', field.pos);
+      }
+    }
+    haxe.macro.Context.error('Polymod asset path resolver was not found.', haxe.macro.Context.currentPos());
+    return fields;
+  }
+
+  static function resolvePolymodReturns(expr:haxe.macro.Expr):haxe.macro.Expr
+  {
+    return switch (expr.expr)
+    {
+      case EReturn(value) if (value != null):
+        macro return luaslice.modding.LegacyAssetFileSystem.resolveAssetPath(fileSystem, $e{value});
+      default:
+        haxe.macro.ExprTools.map(expr, resolvePolymodReturns);
+    };
+  }
+
   public static macro function buildPolymodAudio():Array<haxe.macro.Expr.Field>
   {
     var fields = haxe.macro.Context.getBuildFields();

@@ -116,11 +116,11 @@ class FunkinSoundscape implements IFlxDestroyable
   {
     if (destroyed || initialized) return;
     initialized = true;
-    FunkinSound.playMusic(params.baseAmbiencePath, {
-      startingVolume: 0.0,
-      overrideExisting: true,
-      restartTrack: true,
-      onLoad: () ->
+    FunkinSound.playMusicTrack(funkin.assets.Paths.music(params.baseAmbiencePath), {
+      volume: 0.0,
+      forceRestart: true,
+      autoPlay: true,
+      onLoad: (_) ->
       {
         if (destroyed) return;
         var music = FlxG.sound.music;

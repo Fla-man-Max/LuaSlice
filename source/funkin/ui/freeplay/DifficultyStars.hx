@@ -140,6 +140,12 @@ class DifficultyStars extends FlxSpriteGroup
 
   function set_curDifficulty(value:Int):Int
   {
+    if (value != curDifficulty && stars != null)
+    {
+      flixel.tweens.FlxTween.cancelTweensOf(stars);
+      stars.alpha = 0;
+      flixel.tweens.FlxTween.tween(stars, {alpha: 1}, 0.3, {ease: flixel.tweens.FlxEase.quadOut});
+    }
     curDifficulty = value;
 
     if (curDifficulty == 15)

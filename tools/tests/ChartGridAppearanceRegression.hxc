@@ -1,0 +1,156 @@
+import funkin.modding.module.Module;
+import funkin.ui.debug.charting.ChartEditorState;
+import funkin.ui.debug.charting.handlers.ui.ChartEditorToolboxHandler;
+import funkin.ui.debug.charting.handlers.ui.ChartEditorLayoutHandler;
+import funkin.ui.debug.charting.handlers.editor.ChartEditorPreferencesHandler;
+import funkin.ui.debug.charting.util.ChartEditorTimeScale;
+import funkin.ui.debug.charting.util.ChartEditorNoteUtil;
+import funkin.save.Save;
+import funkin.Preferences;
+import flixel.FlxG;
+import haxe.ui.components.DropDown;
+import haxe.ui.validation.ValidationManager;
+
+class ChartGridAppearanceRegression extends Module
+{
+  var phase = 0;
+  var elapsed = 0.0;
+  var checks = 0;
+  var failed = false;
+
+  public function new() { super('chart-grid-appearance-regression', 500); }
+
+  function check(name, callback)
+  {
+    try
+    {
+      callback();
+      checks++;
+      trace('GRID_APPEARANCE_CASE_OK: ' + name);
+    }
+    catch (error:Dynamic)
+    {
+      failed = true;
+      trace('GRID_APPEARANCE_CASE_FAILED: ' + name + ': ' + error);
+    }
+  }
+
+  override function onUpdate(event)
+  {
+    elapsed += event.elapsed;
+    if (phase == 0 && elapsed > 2)
+    {
+      phase = 1;
+      elapsed = 0;
+      Preferences.autoPause = false;
+      FlxG.autoPause = false;
+      FlxG.switchState(() -> new ChartEditorState({loadFromTemplate: 'tutorial'}));
+    }
+    else if (phase == 1 && elapsed > 2 && Std.isOfType(FlxG.state, ChartEditorState))
+    {
+      phase = 5;
+      elapsed = 0;
+      ChartEditorToolboxHandler.showToolbox(FlxG.state, ChartEditorState.CHART_EDITOR_TOOLBOX_PREFERENCES_LAYOUT);
+    }
+    else if (phase == 5 && elapsed > 0.5 && Std.isOfType(FlxG.state, ChartEditorState))
+    {
+      phase = 2;
+      var editor = FlxG.state;
+      var toolbox = ChartEditorToolboxHandler.getToolboxUnCast(editor, ChartEditorState.CHART_EDITOR_TOOLBOX_PREFERENCES_LAYOUT);
+      var appearance = toolbox.findComponent('preferencesGridAppearance', DropDown);
+      check('preferences-switches-renderer-immediately', function()
+      {
+        if (appearance == null) throw 'Grid Appearance preference is missing';
+        var beforeWidth = editor.gridTiledSprite.width;
+        var beforeHeight = editor.gridTiledSprite.height;
+        var beforeTime = editor.playheadPositionInMs + editor.scrollPositionInMs;
+        editor.preferencesListening = true;
+        appearance.selectedIndex = 1;
+        ValidationManager.instance.process();
+        if (editor.gridAppearance != 'classic') throw 'Classic was not selected';
+        if (editor.gridLines.backing.pixels.height <= 2) throw 'Classic still uses the flat Preview 4 backing';
+        if (editor.gridTiledSprite.width != beforeWidth || editor.gridTiledSprite.height != beforeHeight) throw 'Changing appearance changed grid geometry';
+        if (Math.abs(editor.playheadPositionInMs + editor.scrollPositionInMs - beforeTime) > 0.01) throw 'Changing appearance moved the timeline';
+        appearance.selectedIndex = 0;
+        ValidationManager.instance.process();
+        if (editor.gridAppearance != 'preview4' || editor.gridLines.backing.pixels.height != 2) throw 'Preview 4 was not restored immediately';
+      });
+      check('classic-restores-official-checkerboard-and-borders', function()
+      {
+        editor.currentTheme = 'Light';
+        editor.setGridAppearance('classic');
+        editor.isViewDownscroll = false;
+        editor.scrollPositionInPixels = 0;
+        editor.gridLines.refresh(true);
+        var backing = editor.gridLines.backing;
+        var first = Math.round(editor.gridTiledSprite.y + ChartEditorTimeScale.stepToPixels(0.5) - backing.y);
+        var second = Math.round(editor.gridTiledSprite.y + ChartEditorTimeScale.stepToPixels(1.5) - backing.y);
+        if (backing.pixels.getPixel32(20, first) != 0xFFE7E6E6) throw 'First classic cell does not match official light palette';
+        if (backing.pixels.getPixel32(60, first) != 0xFFF8F8F8) throw 'Adjacent columns do not alternate';
+        if (backing.pixels.getPixel32(20, second) != 0xFFF8F8F8) throw 'Adjacent steps do not alternate';
+        if (backing.pixels.getPixel32(40, first) != 0xFFD9D5D5) throw 'Classic selection border missing';
+        if (backing.pixels.getPixel32(160, first) != 0xFF111111) throw 'Opponent/player divider missing';
+        if (backing.pixels.getPixel32(320, first) != 0xFF111111) throw 'Player/event divider missing';
+        editor.currentTheme = 'Dark';
+        editor.gridLines.refresh(true);
+        backing = editor.gridLines.backing;
+        first = Math.round(editor.gridTiledSprite.y + ChartEditorTimeScale.stepToPixels(0.5) - backing.y);
+        if (backing.pixels.getPixel32(20, first) != 0xFF181919 || backing.pixels.getPixel32(60, first) != 0xFF202020) throw 'Official dark palette missing';
+      });
+      check('appearance-preserves-mapping-downscroll-and-zoom', function()
+      {
+        editor.playheadPositionInPixels = 64;
+        editor.scrollPositionInPixels = 100;
+        for (downscroll in [false, true])
+        {
+          editor.isViewDownscroll = downscroll;
+          for (zoom in [0.1, 1, 4])
+          {
+            editor.zoomCurrent = zoom;
+            ChartEditorLayoutHandler.updateGridScale(editor);
+            var screenY = editor.transformChartY(editor.gridTiledSprite.y + ChartEditorTimeScale.msToPixels(1200), 0);
+            var before = editor.gridYToChartY(screenY);
+            var column = ChartEditorNoteUtil.gridColumnToNoteData(5);
+            for (style in ['classic', 'preview4', 'classic'])
+            {
+              editor.setGridAppearance(style);
+              if (Math.abs(editor.gridYToChartY(screenY) - before) > 0.01) throw 'Appearance changed time hit testing';
+              if (ChartEditorNoteUtil.gridColumnToNoteData(5) != column || editor.gridTiledSprite.width != 360) throw 'Appearance changed note/event lanes';
+              if (style == 'classic')
+              {
+                var backing = editor.gridLines.backing;
+                if (backing.y > ChartEditorState.MENU_BAR_HEIGHT || backing.y + backing.height < FlxG.height - ChartEditorState.PLAYBAR_HEIGHT)
+                  throw 'Classic backing does not cover the viewport after projection/zoom';
+              }
+            }
+          }
+        }
+      });
+      check('appearance-persisted-through-save-reload', function()
+      {
+        editor.setGridAppearance('classic');
+        ChartEditorPreferencesHandler.writePreferences(editor, false);
+        var reloaded = Save.load(true);
+        if (reloaded.chartEditorGridAppearance.value != 'classic') throw 'Classic preference was not saved to disk';
+        editor.setGridAppearance('preview4');
+        ChartEditorPreferencesHandler.loadPreferences(editor);
+        if (editor.gridAppearance != 'classic') throw 'Saved appearance was not loaded';
+        editor.setGridAppearance('not-an-appearance');
+        if (editor.gridAppearance != 'preview4') throw 'Invalid saved appearance does not fall back to Preview 4';
+      });
+      editor.setGridAppearance('classic');
+      phase = 3;
+      elapsed = 0;
+    }
+    else if (phase == 3 && elapsed > 0.8)
+    {
+      phase = 4;
+      check('appearance-auto-saves-without-explicit-save', function()
+      {
+        var reloaded = Save.load(true);
+        if (reloaded.chartEditorGridAppearance.value != 'classic') throw 'Grid change did not automatically reach the save file';
+      });
+      trace(failed ? 'GRID_APPEARANCE_REGRESSION_FAILED' : 'GRID_APPEARANCE_REGRESSION_OK: ' + checks);
+    }
+  }
+}

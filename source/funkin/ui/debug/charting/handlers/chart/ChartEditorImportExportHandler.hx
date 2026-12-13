@@ -24,6 +24,7 @@ import funkin.ui.debug.charting.handlers.audio.ChartEditorAudioHandler;
  */
 @:nullSafety
 @:access(funkin.ui.debug.charting.ChartEditorState)
+@:noPatch
 class ChartEditorImportExportHandler
 {
   /**
@@ -40,6 +41,9 @@ class ChartEditorImportExportHandler
    */
   public static function loadSongFromFNFCData(state:ChartEditorState, data:FNFCData, ?path:String):Void
   {
+    final instrumentals = data.instrumentals.copy();
+    final vocals = data.vocals.copy();
+
     // Apply metadata and chart data.
     state.songMetadata = data.songMetadatas;
     state.songChartData = data.songChartDatas;
@@ -69,23 +73,19 @@ class ChartEditorImportExportHandler
     state.playerPreviewDirty = true;
 
     // Remove old instrumental tracks.
-    if (state.audioInstTrack != null)
-    {
-      state.audioInstTrack.stop();
-      state.audioInstTrack = null;
-    }
     ChartEditorAudioHandler.wipeInstrumentalData(state);
 
     // Load new instrumental tracks from the FNFC.
-    state.audioInstTrackData = data.instrumentals;
+    state.audioInstTrackData = instrumentals;
 
     // Remove old vocal tracks.
-    state.audioVocalTrackGroup.stop();
-    state.audioVocalTrackGroup.clear();
     ChartEditorAudioHandler.wipeVocalData(state);
 
     // Load new vocal tracks from the FNFC.
-    state.audioVocalTrackData = data.vocals;
+    state.audioVocalTrackData = vocals;
+
+    // The mixer gains belong to the song, so a new song starts at 0 dB.
+    state.resetMixerGains();
 
     // Now the song audio is loaded, switch to the correct instrumental track
     state.switchToCurrentInstrumental();
@@ -291,14 +291,14 @@ class ChartEditorImportExportHandler
     #end
   }
 
-  static function buildFNFCDataFromCurrentChart(state:ChartEditorState):FNFCData
+  public static function buildFNFCDataFromCurrentChart(state:ChartEditorState):FNFCData
   {
     return {
-      songMetadatas: state.songMetadata,
-      songChartDatas: state.songChartData,
-      manifest: state.songManifestData,
-      instrumentals: state.audioInstTrackData,
-      vocals: state.audioVocalTrackData
+      songMetadatas: state.songMetadata.clone(),
+      songChartDatas: state.songChartData.clone(),
+      manifest: state.songManifestData.clone(),
+      instrumentals: state.audioInstTrackData.clone(),
+      vocals: state.audioVocalTrackData.clone()
     };
   }
 
@@ -407,14 +407,18 @@ class ChartEditorImportExportHandler
       };
 
       trace('Exporting to user-defined location...');
+      final onFailure = (error:String) ->
+      {
+        state.error('Save Failed', 'Could not save chart: $error');
+        if (onCancelCb != null) onCancelCb();
+      };
       try
       {
-        FileUtil.saveChartAsFNFC(zipEntries, onSave, onCancel, '${state.currentSongId}.${Constants.EXT_CHART}');
+        FileUtil.saveChartAsFNFC(zipEntries, onSave, onCancel, '${state.currentSongId}.${Constants.EXT_CHART}', false, onFailure);
       }
       catch (e)
       {
-        state.error('Save Failed', 'Could not save chart: ${Std.string(e)}');
-        if (onCancelCb != null) onCancelCb();
+        onFailure(Std.string(e));
       }
     }
   }

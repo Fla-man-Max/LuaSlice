@@ -1,0 +1,12 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="note-RGB.png">
+	<!-- Created with Adobe Animate version 22.0.8.217 -->
+	<!-- http://www.adobe.com/products/animate.html -->
+	<SubTexture name="Splash0000" x="242" y="328" width="214" height="296" frameX="-32" frameY="-12" frameWidth="285" frameHeight="324"/>
+	<SubTexture name="Splash0001" x="2" y="328" width="238" height="291" frameX="-27" frameY="-22" frameWidth="285" frameHeight="324"/>
+	<SubTexture name="Splash0002" x="289" y="2" width="277" height="317" frameX="-4" frameY="-6" frameWidth="285" frameHeight="324"/>
+	<SubTexture name="Splash0003" x="2" y="2" width="285" height="324"/>
+	<SubTexture name="GreenNote0000" x="568" y="2" width="157" height="154"/>
+	<SubTexture name="GreenHoldEnd0000" x="568" y="158" width="50" height="64"/>
+	<SubTexture name="GreenHoldPiece0000" x="620" y="158" width="50" height="44"/>
+</TextureAtlas>

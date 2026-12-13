@@ -2,6 +2,9 @@ package funkin.ui;
 
 import funkin.util.FlxStateUtil;
 import flixel.FlxSubState;
+#if FEATURE_LUA_SCRIPTS
+import luaslice.lua.LuaScriptManager;
+#end
 #if (FEATURE_SSCRIPT_SCRIPTS || FEATURE_NXSCRIPT_SCRIPTS)
 import luaslice.script.ScriptRuntimeManager;
 #end
@@ -20,6 +23,7 @@ import funkin.util.WindowUtil;
 import flixel.util.FlxSort;
 import flixel.util.typeLimit.NextState;
 import funkin.input.Controls;
+import funkin.ui.transition.Transition.FlxTransition;
 import funkin.ui.transition.preload.hotreload.HotReloadState.HotReloadStateParams;
 import funkin.graphics.FunkinCamera;
 #if FEATURE_TOUCH_CONTROLS
@@ -41,6 +45,11 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
   public var conductorInUse(get, set):Conductor;
 
   var _conductorInUse:Null<Conductor>;
+
+  #if FEATURE_LUA_SCRIPTS
+  var subStateLuaScripts:Null<LuaScriptManager> = null;
+  var subStateLuaInitialized:Bool = false;
+  #end
 
   #if (FEATURE_SSCRIPT_SCRIPTS || FEATURE_NXSCRIPT_SCRIPTS)
   var subStateScripts:Null<ScriptRuntimeManager>;
@@ -151,6 +160,11 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
 
   override public function destroy():Void
   {
+    #if FEATURE_LUA_SCRIPTS
+    subStateLuaScripts?.callHook('onDestroy', []);
+    subStateLuaScripts?.destroy();
+    subStateLuaScripts = null;
+    #end
     #if (FEATURE_SSCRIPT_SCRIPTS || FEATURE_NXSCRIPT_SCRIPTS)
     subStateScripts?.callHook('onDestroy', []);
     subStateScripts?.destroy();
@@ -190,6 +204,15 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
 
   override function update(elapsed:Float):Void
   {
+    #if FEATURE_LUA_SCRIPTS
+    if (!subStateLuaInitialized)
+    {
+      subStateLuaInitialized = true;
+      subStateLuaScripts = LuaScriptManager.loadClassScriptsForState(this);
+      subStateLuaScripts?.stateCreated(this);
+      subStateLuaScripts?.statePostCreated(this);
+    }
+    #end
     #if (FEATURE_SSCRIPT_SCRIPTS || FEATURE_NXSCRIPT_SCRIPTS)
     if (!subStateScriptsInitialized)
     {
@@ -203,6 +226,10 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
     #end
 
     super.update(elapsed);
+
+    #if FEATURE_LUA_SCRIPTS
+    subStateLuaScripts?.callHook('onUpdate', [elapsed]);
+    #end
 
     // Display Conductor info in the watch window.
     FlxG.watch.addQuick('musicTime', FlxG.sound.music?.time ?? 0.0);
@@ -231,7 +258,7 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
         return;
       }
 
-      var trans:flixel.addons.transition.Transition = createTransition(transIn);
+      var trans:FlxTransition = createTransition(transIn);
 
       trans.setStatus(FULL);
       FlxStateUtil.openSubStateAtTop(trans);
@@ -250,7 +277,7 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
     _onExit = onExit;
     if (hasTransOut)
     {
-      var trans:flixel.addons.transition.Transition = createTransition(transOut);
+      var trans:FlxTransition = createTransition(transOut);
 
       trans.setStatus(EMPTY);
       FlxStateUtil.openSubStateAtTop(trans);
@@ -290,6 +317,9 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
 
     var event:ScriptEvent = FocusScriptEvent.get(FOCUS_GAINED);
     dispatchEvent(event);
+    #if FEATURE_LUA_SCRIPTS
+    subStateLuaScripts?.callHook('onFocusGained', []);
+    #end
     #if (FEATURE_SSCRIPT_SCRIPTS || FEATURE_NXSCRIPT_SCRIPTS)
     subStateScripts?.callHook('onFocusGained', []);
     #end
@@ -301,6 +331,9 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
 
     var event:ScriptEvent = FocusScriptEvent.get(FOCUS_LOST);
     dispatchEvent(event);
+    #if FEATURE_LUA_SCRIPTS
+    subStateLuaScripts?.callHook('onFocusLost', []);
+    #end
     #if (FEATURE_SSCRIPT_SCRIPTS || FEATURE_NXSCRIPT_SCRIPTS)
     subStateScripts?.callHook('onFocusLost', []);
     #end
@@ -353,15 +386,6 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
   }
 
   /**
-   * Refreshes the state, by redoing the render order of all sprites.
-   * It does this based on the `zIndex` of each prop.
-   */
-  public function refresh()
-  {
-    sort(SortUtil.byZIndex, FlxSort.ASCENDING);
-  }
-
-  /**
    * Called when a step is hit in the current song.
    * Continues outside of PlayState, for things like animations in menus.
    * @return Whether the event should continue (not canceled).
@@ -371,6 +395,10 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
     if (this.subState != null && !persistentUpdate) return false;
 
     var event:ScriptEvent = SongTimeScriptEvent.get(SONG_STEP_HIT, conductorInUse.currentBeat, conductorInUse.currentStep);
+
+    #if FEATURE_LUA_SCRIPTS
+    subStateLuaScripts?.callHook('onStepHit', [Std.int(conductorInUse.currentStep)]);
+    #end
 
     #if (FEATURE_SSCRIPT_SCRIPTS || FEATURE_NXSCRIPT_SCRIPTS)
     subStateScripts?.callHook('onStepHit', [Std.int(conductorInUse.currentStep)]);
@@ -399,6 +427,10 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
 
     var event:ScriptEvent = SongTimeScriptEvent.get(SONG_BEAT_HIT, conductorInUse.currentBeat, conductorInUse.currentStep);
 
+    #if FEATURE_LUA_SCRIPTS
+    subStateLuaScripts?.callHook('onBeatHit', [Std.int(conductorInUse.currentBeat)]);
+    #end
+
     #if (FEATURE_SSCRIPT_SCRIPTS || FEATURE_NXSCRIPT_SCRIPTS)
     subStateScripts?.callHook('onBeatHit', [Std.int(conductorInUse.currentBeat)]);
     #end
@@ -418,6 +450,9 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
   public function dispatchEvent(event:ScriptEvent, finish:Bool = true):Void
   {
     ModuleHandler.callEvent(event);
+    #if FEATURE_LUA_SCRIPTS
+    if (event.shouldPropagate) subStateLuaScripts?.callEvent(event, false);
+    #end
     #if (FEATURE_SSCRIPT_SCRIPTS || FEATURE_NXSCRIPT_SCRIPTS)
     if (event.shouldPropagate && event.type == CUSTOM) subStateScripts?.callCustomEvent(cast event);
     #end
@@ -466,7 +501,6 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
       return;
     }
 
-    FunkinSound.stopAllAudio();
     onComplete();
     event.finish();
   }

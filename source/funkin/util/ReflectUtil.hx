@@ -9,6 +9,7 @@ import polymod.hscript._internal.PolymodScriptClass;
  */
 @:nullSafety
 @SuppressWarnings(['checkstyle:VarTypeHint', 'checkstyle:FieldDocComment'])
+@:noPatch
 class ReflectUtil
 {
   /**
@@ -537,7 +538,10 @@ class ReflectUtil
     var clsName = getClassNameOf(obj);
     if (clsName == 'Unknown') clsName = null;
     var objName = obj is String ? obj : (clsName ?? obj);
-    return PolymodScriptClass.importOverrides.exists(objName) ? PolymodScriptClass.importOverrides.get(objName) : obj;
+    if (!PolymodScriptClass.importOverrides.exists(objName)) return obj;
+    final alias = PolymodScriptClass.importOverrides.get(objName);
+    if (alias != null && !(obj is String) && !Std.isOfType(obj, Class) && Type.getClass(obj) == alias) return obj;
+    return alias;
   }
 
   @:unreflective @:nullSafety(Off)
@@ -568,7 +572,7 @@ class ReflectUtil
         }
         else
         {
-          blacklistedFields = PolymodScriptClass.blacklistedInstanceFields.get(key);
+          blacklistedFields = PolymodScriptClass.blacklistedInstanceFieldsOf(key);
         }
 
         if (blacklistedFields == null) blacklistedFields = [];

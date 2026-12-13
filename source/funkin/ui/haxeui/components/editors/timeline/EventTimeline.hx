@@ -183,7 +183,28 @@ class EventTimeline extends VBox
     var grid:Float = snapGridSteps();
     if (grid <= 0 || viewport == null) return ms;
 
-    return viewport.stepsToMs(Math.fround(viewport.msToSteps(ms) / grid) * grid);
+    var cursorSteps:Float = viewport.msToSteps(ms);
+    var snappedSteps:Float = Math.fround(cursorSteps / grid) * grid;
+    var best:Float = viewport.stepsToMs(snappedSteps);
+    var bestDistance:Float = Math.abs(cursorSteps - snappedSteps);
+
+    if (viewport.showSubBeats) for (time in viewport.subBeats)
+    {
+      var distance:Float = Math.abs(cursorSteps - viewport.msToSteps(time));
+      if (distance < bestDistance)
+      {
+        best = time;
+        bestDistance = distance;
+      }
+    }
+    return best;
+  }
+
+  public function setSubBeats(times:Null<Array<Float>>):Void
+  {
+    var sorted:Array<Float> = times == null ? [] : times.copy();
+    sorted.sort((a, b) -> a < b ? -1 : (a > b ? 1 : 0));
+    viewport.subBeats = sorted;
   }
 
   public function loadTimelineStyles():Void
@@ -569,8 +590,9 @@ private class EventTimelineEvents extends Events
     if (songLengthSteps > 0 && pxPerStep > 0)
     {
       var viewWidthSteps = _timeline.viewport.width / pxPerStep;
+      var virtualTotal = songLengthSteps + viewWidthSteps;
       _timeline.scrollbar.max = songLengthSteps;
-      _timeline.scrollbar.pageSize = viewWidthSteps;
+      _timeline.scrollbar.pageSize = (viewWidthSteps / virtualTotal) * songLengthSteps;
       _timeline.scrollbar.pos = _timeline.viewport.scrollOffsetSteps;
       _push(_pushedScroll, _timeline.scrollbar.pos);
     }
@@ -585,6 +607,7 @@ private class EventTimelineEvents extends Events
     }
 
     var zoomSlider = _timeline.toolbar.findComponent("zoomSlider", Slider);
+    if (zoomSlider != null && zoomSlider.min != _timeline.viewport.minZoom) zoomSlider.min = _timeline.viewport.minZoom;
     if (zoomSlider != null && zoomSlider.pos != _timeline.viewport.zoomLevel)
     {
       zoomSlider.pos = _timeline.viewport.zoomLevel;

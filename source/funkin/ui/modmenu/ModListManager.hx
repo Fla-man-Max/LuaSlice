@@ -3,6 +3,7 @@ package funkin.ui.modmenu;
 import flixel.FlxG;
 import flixel.tweens.FlxEase;
 import funkin.InitState;
+import funkin.assets.Paths;
 import funkin.audio.FunkinSound;
 import funkin.group.FunkinGroup.FunkinSpriteGroup;
 import funkin.modding.PolymodHandler;
@@ -103,6 +104,13 @@ class ModListManager
     this.setSelection = setSelection;
   }
 
+  public var psychPage:Bool = false;
+
+  function onPage(mod:ModMetadata):Bool
+  {
+    return luaslice.psych.PsychMod.isPsych(mod.id, mod.title) == psychPage;
+  }
+
   // RULES AND DISK SYNC //
 
   /**
@@ -147,13 +155,13 @@ class ModListManager
   /**
    * Hands the list of enabled mods over to Polymod and applies it.
    */
-  public function applyToPolymod():Void
+  public function applyToPolymod(?extraIds:Array<String>):Void
   {
     // Backup the user's save data before switching mods.
     var backupSlot:Int = Save.system.archiveBadSaveData(FlxG.save.data);
     trace(' MOD MENU '.bold().bg_orange() + ' [SAVE] Backed up current save data in case of emergency to $backupSlot!');
 
-    var enabledModIds:Array<String> = getEnabledModIds();
+    var enabledModIds:Array<String> = getEnabledModIds().concat(extraIds ?? []);
 
     PolymodHandler.disableAllMods();
     for (modId in enabledModIds)
@@ -423,6 +431,8 @@ class ModListManager
       disabledMods = reconciled;
     }
 
+    disabledMods = disabledMods.filter((m) -> onPage(m));
+
     var keepIds:Array<String> = disabledMods.map((m) -> m.id);
     for (item in disabledList.modItems.copy())
     {
@@ -470,6 +480,8 @@ class ModListManager
       enabledMods = reconciled;
     }
 
+    enabledMods = enabledMods.filter((m) -> onPage(m));
+
     var keepIds:Array<String> = enabledMods.map((m) -> m.id);
     for (item in enabledList.modItems.copy())
     {
@@ -490,7 +502,7 @@ class ModListManager
     }
 
     // The base game mod is always in the enabled list, pinned to the top.
-    if (!enabledList.modItems.exists((item) -> item.getModId() == ModMenuState.BASE_GAME_MOD_ID))
+    if (!psychPage && !enabledList.modItems.exists((item) -> item.getModId() == ModMenuState.BASE_GAME_MOD_ID))
     {
       var baseGameItem = new ModMenuItem(null, ModMenuState.BASE_GAME_MOD_ICON_PATH, ModMenuState.BASE_GAME_MOD_ID, 'LuaSlice', 'Default engine content');
       baseGameItem.locked = true;
@@ -520,7 +532,9 @@ class ModListManager
     if (item.getModId() == ModMenuState.BASE_GAME_MOD_ID) return false;
     if (!PolymodHandler.isModCompatible(item.mod))
     {
-      FunkinSound.playOnce(Paths.sound('ui/quick-panel/sounds/menu-deny'), 0.7);
+      FunkinSound.playSoundOnce(Paths.sound('ui/quick-panel/sounds/menu-deny'), {
+        volume: 0.7
+      });
       item.flashBackground();
       return false;
     }

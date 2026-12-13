@@ -1,7 +1,9 @@
 import funkin.modding.module.Module;
+import funkin.modding.module.ModuleHandler;
 import funkin.ui.debug.charting.ChartEditorState;
 import funkin.ui.debug.charting.handlers.ChartEditorImportExportHandler;
 import funkin.ui.debug.charting.handlers.ChartEditorAudioHandler;
+import funkin.ui.debug.charting.handlers.editor.ChartEditorPlaytestHandler;
 import funkin.data.song.importer.PsychEngineImporter;
 import funkin.data.song.importer.CodenameEngineImporter;
 import funkin.play.PlayState;
@@ -30,10 +32,14 @@ class ConverterEditorTest extends Module
             phase = 1;
             Preferences.autoPause = false;
             FlxG.autoPause = false;
-            FlxG.switchState(() -> new ChartEditorState({targetSongId: "tutorial"}));
+            FlxG.switchState(() -> new ChartEditorState({loadFromTemplate: "tutorial"}));
         }
         else if (phase == 1 && Std.isOfType(FlxG.state, ChartEditorState))
         {
+            var animationChecks = ModuleHandler.getModule("note-animation-editor-regression");
+            if (animationChecks != null && animationChecks.phase != 9) return;
+            var clipboardChecks = ModuleHandler.getModule("chart-clipboard-regression");
+            if (clipboardChecks != null && !clipboardChecks.done) return;
             phase = 2;
             try
             {
@@ -64,7 +70,7 @@ class ConverterEditorTest extends Module
                 editor.playtestSongScripts = false;
                 editor.scrollPositionInMs = 0;
                 editor.playheadPositionInMs = 500;
-                editor.testSongInPlayState(false);
+                ChartEditorPlaytestHandler.testSongInPlayState(editor, false);
                 phase = 3;
             }
             catch (error:Dynamic)

@@ -74,10 +74,16 @@ class DebugMenuSubState extends MusicBeatSubState
     createItem("CHART EDITOR", openChartEditor);
     #end
     #if (FEATURE_HAXEUI && (windows || android))
-    createItem("TEST DEBUG EDITOR", openModDebugEditor);
+    createItem("DIALOGUE EDITOR", openDialogueEditor);
+    createItem("SHADER EDITOR", openShaderEditor);
+    createItem("CHAR SELECT EDITOR", openCharSelectEditor);
+    createItem("HUD EDITOR", openHudEditor);
     #end
     #if FEATURE_CAMERA_EDITOR
     createItem("CAMERA EDITOR", openCameraEditor);
+    #end
+    #if (FEATURE_HAXEUI && desktop)
+    createItem("MODCHART EDITOR (WIP)", openModchartEditor);
     #end
     #if FEATURE_POLYMOD_MODS
     createItem("MOD MENU", openModMenu);
@@ -91,7 +97,11 @@ class DebugMenuSubState extends MusicBeatSubState
     #if FEATURE_RESULTS_DEBUG
     createItem("RESULTS SCREEN DEBUG", openTestResultsScreen);
     #end
-    #if sys
+    if (luaslice.debug.ModDebugSession.current == null)
+    {
+      createItem("RELOAD GAME", reloadGame);
+    }
+    #if (sys && !mobile)
     createItem("OPEN CRASH LOG FOLDER", openLogFolder);
     #end
     onMenuChange(items.members[0]);
@@ -153,15 +163,54 @@ class DebugMenuSubState extends MusicBeatSubState
     });
   }
 
-  #if (FEATURE_HAXEUI && (windows || android))
-  function openModDebugEditor():Void
+  #if (FEATURE_HAXEUI && desktop)
+  function openModchartEditor():Void
   {
-    Transition.switchState(() -> new funkin.ui.debug.moddebug.ModDebugEditorState(), {
+    Transition.switchState(() -> new funkin.ui.debug.modchart.ModchartEditorState(), {
       transition: None,
       assetQuery: Transition.NO_ASSETS,
       shouldPurgeCache: false
     });
   }
+  #end
+
+  #if (FEATURE_HAXEUI && (windows || android))
+  function openShaderEditor():Void
+  {
+    Transition.switchState(() -> new funkin.ui.debug.shader.ShaderEditorState(), {
+      transition: None,
+      assetQuery: Transition.NO_ASSETS,
+      shouldPurgeCache: false
+    });
+  }
+
+  function openHudEditor():Void
+  {
+    Transition.switchState(() -> new funkin.ui.debug.hud.HudEditorState(), {
+      transition: None,
+      assetQuery: Transition.NO_ASSETS,
+      shouldPurgeCache: false
+    });
+  }
+
+  function openCharSelectEditor():Void
+  {
+    Transition.switchState(() -> new funkin.ui.debug.charselect.CharSelectEditorState(), {
+      transition: None,
+      assetQuery: Transition.NO_ASSETS,
+      shouldPurgeCache: false
+    });
+  }
+
+  function openDialogueEditor():Void
+  {
+    Transition.switchState(() -> new funkin.ui.debug.dialogue.DialogueEditorState(), {
+      transition: None,
+      assetQuery: Transition.NO_ASSETS,
+      shouldPurgeCache: false
+    });
+  }
+
   #end
 
   #if FEATURE_ANIMATION_EDITOR
@@ -214,7 +263,12 @@ class DebugMenuSubState extends MusicBeatSubState
   }
   #end
 
-  #if sys
+  function reloadGame():Void
+  {
+    funkin.ui.transition.preload.hotreload.HotReloadMenu.open();
+  }
+
+  #if (sys && !mobile)
   function openLogFolder()
   {
     FileUtil.openFolder(CrashHandler.LOG_FOLDER);

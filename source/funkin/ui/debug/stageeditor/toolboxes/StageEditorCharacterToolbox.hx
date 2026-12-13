@@ -93,7 +93,7 @@ class StageEditorCharacterToolbox extends StageEditorDefaultToolbox
       Screen.instance.addComponent(charMenu);
     }
 
-    refresh();
+    refreshToolbox();
 
     this.onDialogClosed = onClose;
   }
@@ -103,7 +103,7 @@ class StageEditorCharacterToolbox extends StageEditorDefaultToolbox
     stageEditorState.menubarItemWindowCharacter.selected = false;
   }
 
-  override public function refresh()
+  override public function refreshToolbox()
   {
     var name = stageEditorState.selectedChar?.characterType;
     var curChar = stageEditorState.selectedChar;

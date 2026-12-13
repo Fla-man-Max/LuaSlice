@@ -143,7 +143,7 @@ class StageEditorObjectPropertiesToolbox extends StageEditorDefaultToolbox
     stageEditorState.menubarItemWindowObjectProps.selected = false;
   }
 
-  override public function refresh()
+  override public function refreshToolbox()
   {
     linkedObj = stageEditorState.selectedSprite;
 

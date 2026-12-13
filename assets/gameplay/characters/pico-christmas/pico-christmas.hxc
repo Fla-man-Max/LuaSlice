@@ -1,8 +1,9 @@
+import funkin.play.character.PicoPlayerBaseCharacter;
 import funkin.play.character.MultiAnimateAtlasCharacter;
 import funkin.graphics.FunkinSprite;
 import funkin.assets.Paths as NewPaths;
 
-class PicoChristmasCharacter extends funkin.play.character.PicoPlayerBaseCharacter
+class PicoChristmasCharacter extends PicoPlayerBaseCharacter
 {
   public static function queryAssets(type:AssetType, charId:String):Array<AssetPath>
   {

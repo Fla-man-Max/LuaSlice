@@ -90,7 +90,21 @@ class PsychLuaAPI
     add('makeLuaSprite', (tag:String, image:String = null, x:Float = 0, y:Float = 0) -> makeSprite(tag, image, x, y, false));
     add('makeAnimatedLuaSprite', (tag:String, image:String = null, x:Float = 0, y:Float = 0, type:String = 'sparrow') -> makeSprite(tag, image, x, y, true, type));
     add('addLuaSprite', (tag:String, front:Bool = false) -> addObject(tag, front));
-    add('removeLuaSprite', (tag:String, destroy:Bool = true) -> host.removeObject(tag, destroy));
+    add('removeLuaSprite', (tag:String, destroy:Bool = true, group:String = null) -> {
+      if (group != null && group != '')
+      {
+        final container = host.rootObject(group);
+        final object = host.objects.get(tag);
+        if (container == null) throw 'Group not found: $group';
+        if (object != null)
+        {
+          if (Std.isOfType(container, Array)) cast(container, Array<Dynamic>).remove(object);
+          else if (Reflect.getProperty(container, 'members') != null) container.remove(object, true);
+          else throw 'Not a sprite group: $group';
+        }
+      }
+      host.removeObject(tag, destroy);
+    });
     add('luaSpriteExists', (tag:String) -> Std.isOfType(host.objects.get(tag), FlxSprite));
     add('luaTextExists', (tag:String) -> Std.isOfType(host.objects.get(tag), FlxText));
     add('luaSoundExists', (tag:String) -> host.sounds.exists(tag));
@@ -349,8 +363,15 @@ class PsychLuaAPI
     {
       final property = name.toLowerCase();
       add('getSound' + name, (tag:String = null) -> Reflect.getProperty(sound(tag), property));
-      add('setSound' + name, (tag:String, value:Float) -> Reflect.setProperty(sound(tag), property, value));
+      if (name != 'Pitch') add('setSound' + name, (tag:String, value:Float) -> Reflect.setProperty(sound(tag), property, value));
     }
+    add('setSoundPitch', (tag:String, value:Float, doPause:Bool = false) -> {
+      final target = sound(tag);
+      final playing = target.playing;
+      if (doPause && playing) target.pause();
+      target.pitch = value;
+      if (doPause && playing) target.resume();
+    });
     add('soundFadeIn', (tag:String, duration:Float, from:Float = 0, to:Float = 1) -> sound(tag).fadeIn(duration, from, to));
     add('soundFadeOut', (tag:String, duration:Float, to:Float = 0) -> sound(tag).fadeOut(duration, to));
     add('soundFadeCancel', (tag:String) -> sound(tag).fadeTween?.cancel());
@@ -458,9 +479,17 @@ class PsychLuaAPI
     add('initLuaShader', initShader);
     add('setSpriteShader', (tag:String, name:String) -> {
       if (!shaderSources.exists(name) && !initShader(name)) return false;
-      var sources = shaderSources.get(name); sprite(tag).shader = new FlxRuntimeShader(sources[0], sources[1]); return true;
+      var sources = shaderSources.get(name);
+      var shader = new FlxRuntimeShader(sources[0], sources[1]);
+      var target:Dynamic = get(tag);
+      if (Std.isOfType(target, flixel.FlxCamera)) { (target : flixel.FlxCamera).filters = [new openfl.filters.ShaderFilter(shader)]; return true; }
+      sprite(tag).shader = shader; return true;
     });
-    add('removeSpriteShader', (tag:String) -> { sprite(tag).shader = null; return true; });
+    add('removeSpriteShader', (tag:String) -> {
+      var target:Dynamic = get(tag);
+      if (Std.isOfType(target, flixel.FlxCamera)) { (target : flixel.FlxCamera).filters = []; return true; }
+      sprite(tag).shader = null; return true;
+    });
     for (kind in ['Float', 'Int', 'Bool', 'FloatArray', 'IntArray', 'BoolArray'])
     {
       final type = kind;
@@ -505,7 +534,7 @@ class PsychLuaAPI
     add('close', () -> { script.closed = true; return true; });
     add('getRunningScripts', () -> [for (entry in host.scripts) if (!entry.closed) entry.path]);
     add('isRunning', (name:String) -> findScript(name) != null);
-    add('addLuaScript', (name:String, allowDuplicate:Bool = false) -> { var path = scriptPath(name); return host.load(path, script.root); });
+    add('addLuaScript', (name:String, allowDuplicate:Bool = false) -> { var path = scriptPath(name); return host.load(path, script.root, allowDuplicate); });
     add('removeLuaScript', (name:String) -> { var entry = findScript(name); if (entry == null) return false; entry.closed = true; return true; });
     add('callScript', (name:String, hook:String, args:Array<Dynamic> = null) -> { var entry = findScript(name); if (entry == null) throw 'Script is not loaded: $name'; return entry.call(hook, args ?? []); });
     for (name in ['callOnLuas', 'callOnScripts'])
@@ -524,6 +553,7 @@ class PsychLuaAPI
         }
         if (includeHScripts)
         {
+          if (!ignoreStops && (result == PsychLuaScript.STOP || result == PsychLuaScript.STOP_HSCRIPT || result == PsychLuaScript.STOP_ALL)) return result;
           var value:Dynamic = host.callHScripts(hook, args ?? [], ignoreStops, exclusions, excludeValues);
           if (value != PsychLuaScript.CONTINUE) result = value;
         }
@@ -540,7 +570,7 @@ class PsychLuaAPI
     }
     add('reloadLuaScripts', () -> { host.reloadRequested = true; return true; });
     add('setLuaAutoReload', (enabled:Bool) -> host.autoReload = enabled);
-    add('isLuaFunctionSupported', (name:String) -> names.exists(name));
+    add('isLuaFunctionSupported', (name:String) -> name != 'setTimeBarColors' && script.hasCallback(name));
   }
 
   function installCompat():Void
@@ -665,7 +695,13 @@ class PsychLuaAPI
     add('setRatingName', (value:String) -> { host.setRating(null, value, null); return true; });
     add('setRatingFC', (value:String) -> { host.setRating(null, null, value); return true; });
     add('updateScoreText', () -> { host.game.updateScoreText(); return true; });
-    add('setTimeBarColors', (left:String = null, right:String = null) -> false);
+    add('setTimeBarColors', (left:String = null, right:String = null) -> {
+      throw 'setTimeBarColors is unavailable: V-Slice does not have a Psych time bar';
+    });
+    add('setHealthBarColors', (left:String = null, right:String = null) -> {
+      host.setHealthBarColors(left == null || left == '' ? null : parseColor(left), right == null || right == '' ? null : parseColor(right));
+      return true;
+    });
     add('startDialogue', (file:String, music:String = null) -> {
       var id = Path.withoutExtension(Path.withoutDirectory(file ?? ''));
       if (id == '' || !funkin.data.dialogue.ConversationRegistry.instance.hasEntry(id)) throw 'Conversation not found: $file';
@@ -679,7 +715,7 @@ class PsychLuaAPI
       var path = Paths.videos(file);
       if (!openfl.Assets.exists(path)) throw 'Video not found: $file';
       var assetPath = funkin.assets.Paths.file(Paths.stripLibrary(path), haxe.io.Path.extension(path), false, Paths.getLibrary(path));
-      funkin.play.cutscene.VideoCutscene.play(assetPath, forMidSong ? funkin.play.cutscene.VideoCutscene.CutsceneType.MIDSONG : funkin.play.cutscene.VideoCutscene.CutsceneType.STARTING);
+      PlayState.instance?.cutscenePlayer.playVideoCutscene(file, assetPath);
       return true;
       #else
       if (!forMidSong) host.game.startCountdown();
@@ -699,7 +735,12 @@ class PsychLuaAPI
     add('removeHScript', (name:String) -> host.unloadHScript(hscriptPath(name)));
     add('callOnHScript', (hook:String, args:Array<Dynamic> = null, ignoreStops:Bool = false, ignoreSelf:Bool = true, exclusions:Array<String> = null, excludeValues:Array<Dynamic> = null) ->
       host.callHScripts(hook, args ?? [], ignoreStops, exclusions, excludeValues));
-    add('setOnHScript', (field:String, value:Dynamic, exclusions:Array<String> = null) -> { host.setOnHScripts(field, value, exclusions); return true; });
+    add('setOnHScript', (field:String, value:Dynamic, ignoreSelf:Bool = false, exclusions:Array<String> = null) -> {
+      final excluded = exclusions == null ? [] : exclusions.copy();
+      if (ignoreSelf && !excluded.contains(script.path)) excluded.push(script.path);
+      host.setOnHScripts(field, value, excluded);
+      return true;
+    });
   }
 
   public static function modSetting(root:String, tag:String, modName:String = null):Dynamic
@@ -909,7 +950,15 @@ class PsychLuaAPI
 
   function runtimeShader(tag:String):FlxRuntimeShader
   {
-    var shader = sprite(tag).shader; if (!Std.isOfType(shader, FlxRuntimeShader)) throw 'No runtime shader on $tag'; return cast shader;
+    var target:Dynamic = get(tag);
+    var shader:Dynamic = null;
+    if (Std.isOfType(target, flixel.FlxCamera))
+    {
+      var filters = (target : flixel.FlxCamera).filters;
+      if (filters != null) for (filter in filters) if (Std.isOfType(filter, openfl.filters.ShaderFilter)) { shader = (cast filter : openfl.filters.ShaderFilter).shader; break; }
+    }
+    else shader = sprite(tag).shader;
+    if (!Std.isOfType(shader, FlxRuntimeShader)) throw 'No runtime shader on $tag'; return cast shader;
   }
 
   function initShader(name:String):Bool

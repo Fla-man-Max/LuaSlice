@@ -1,5 +1,6 @@
 package funkin.save;
 
+import funkin.ui.debug.stageeditor.StageEditorState.StageEditorTheme;
 import funkin.util.tools.ISerializable;
 import flixel.util.FlxSave;
 import funkin.input.Controls.Device;
@@ -13,7 +14,6 @@ import funkin.ui.debug.charting.ChartEditorState.ChartEditorLiveInputStyle;
 import funkin.ui.debug.charting.ChartEditorState.ChartEditorWaveformFilter;
 import funkin.ui.debug.charting.ChartEditorState.ChartEditorWaveformPos;
 import funkin.ui.debug.charting.ChartEditorState.ChartEditorTheme;
-import funkin.ui.debug.stageeditor.StageEditorState.StageEditorTheme;
 import funkin.util.FileUtil;
 import funkin.util.macro.ConsoleMacro;
 import funkin.util.macro.SaveMacro;
@@ -143,6 +143,12 @@ class Save implements ConsoleClass implements ISerializable
         framerate: #if mobile refreshRate #else 60 #end,
         naughtyness: true,
         motionBlur: false,
+        ghostTapping: #if FEATURE_GHOST_TAPPING 'Smart' #else 'Off' #end,
+        noteSplashes: true,
+        healthBarIconColors: false,
+        hotReloadMode: 'all',
+        editorAccent: '',
+        holdCovers: true,
         downscroll: false,
         middleScroll: false,
         pauseButton: true,
@@ -163,7 +169,10 @@ class Save implements ConsoleClass implements ISerializable
         arrowRGB: true,
         arrowTransparency: 12,
         autoPause: true,
+        memoryCleanup: true,
         vsyncMode: 'Off',
+        nvReflex: 'Off',
+        renderer: 'Auto',
         strumlineBackgroundOpacity: 0,
         autoFullscreen: false,
         globalOffset: 0,
@@ -195,7 +204,8 @@ class Save implements ConsoleClass implements ISerializable
       mobileOptions: {
         // Reasonable defaults.
         screenTimeout: false,
-        noAds: false
+        noAds: false,
+        renderScale: null
       },
       #end
       mods: {
@@ -233,13 +243,16 @@ class Save implements ConsoleClass implements ISerializable
         autoSaveMinutes: 5,
         showNoteKinds: true,
         showDifficultyHeatmap: false,
+        showPreviewReflections: true,
         showBeatLines: true,
+        showBeatShading: false,
         showSnapLines: true,
         showCursorLine: true,
         constantScroll: false,
         constantScrollSpeed: 1.0,
         uiScale: 1.45,
         gridBackingAlpha: 0.92,
+        gridAppearance: 'preview4',
         metronomeVolume: 1.0,
         hitsoundVolumePlayer: 1.0,
         hitsoundVolumeOpponent: 1.0,
@@ -249,19 +262,23 @@ class Save implements ConsoleClass implements ISerializable
         playbackSpeed: 1.0,
         themeMusic: true
       },
-      optionsStageEditor: {
-        previousFiles: [],
-        moveStep: "1px",
-        angleStep: 5,
-        theme: StageEditorTheme.Light,
-        bfChar: "bf",
-        gfChar: "gf",
-        dadChar: "dad"
-      },
       optionsCameraEditor: {
         previousFiles: [],
         theme: ChartEditorTheme.Light,
         zoomToPlayhead: false,
+        fitCameraToViewport: false,
+      },
+      optionsStageEditor: {
+        previousFiles: [],
+        moveStep: "1px",
+        angleStep: 5,
+        theme: funkin.ui.debug.stageeditor.StageEditorState.StageEditorTheme.Light,
+        bfChar: "bf",
+        gfChar: "gf",
+        dadChar: "dad"
+      },
+      optionsAssetEditor: {
+        previousStageFiles: []
       },
       optionsQuickMenu: {
         firstRun: false
@@ -359,6 +376,8 @@ class Save implements ConsoleClass implements ISerializable
   public var chartEditorDoubleClickDelete:SaveProperty<Bool>;
   @:saveProperty(data.optionsChartEditor.longPressDuration, 1.5)
   public var chartEditorLongPressDuration:SaveProperty<Float>;
+  @:saveProperty(data.optionsChartEditor.touchDragDistance, 12.0)
+  public var chartEditorTouchDragDistance:SaveProperty<Float>;
   @:saveProperty(data.optionsChartEditor.vortex, false)
   public var chartEditorVortex:SaveProperty<Bool>;
   @:saveProperty(data.optionsChartEditor.autoSaveMinutes, 5)
@@ -367,8 +386,12 @@ class Save implements ConsoleClass implements ISerializable
   public var chartEditorShowNoteKinds:SaveProperty<Bool>;
   @:saveProperty(data.optionsChartEditor.showDifficultyHeatmap, false)
   public var chartEditorShowDifficultyHeatmap:SaveProperty<Bool>;
+  @:saveProperty(data.optionsChartEditor.showPreviewReflections, true)
+  public var chartEditorShowPreviewReflections:SaveProperty<Bool>;
   @:saveProperty(data.optionsChartEditor.showBeatLines, true)
   public var chartEditorShowBeatLines:SaveProperty<Bool>;
+  @:saveProperty(data.optionsChartEditor.showBeatShading, false)
+  public var chartEditorShowBeatShading:SaveProperty<Bool>;
   @:saveProperty(data.optionsChartEditor.showSnapLines, true)
   public var chartEditorShowSnapLines:SaveProperty<Bool>;
   @:saveProperty(data.optionsChartEditor.showCursorLine, true)
@@ -381,6 +404,8 @@ class Save implements ConsoleClass implements ISerializable
   public var chartEditorUIScale:SaveProperty<Float>;
   @:saveProperty(data.optionsChartEditor.gridBackingAlpha, 0.92)
   public var chartEditorGridBackingAlpha:SaveProperty<Float>;
+  @:saveProperty(data.optionsChartEditor.gridAppearance, 'preview4')
+  public var chartEditorGridAppearance:SaveProperty<String>;
   @:saveProperty(data.optionsChartEditor.showSubtitles, true)
   public var chartEditorShowSubtitles:SaveProperty<Bool>;
   @:saveProperty(data.optionsChartEditor.playtestStartTime, false)
@@ -415,6 +440,10 @@ class Save implements ConsoleClass implements ISerializable
   public var chartEditorThemeMusic:SaveProperty<Bool>;
   @:saveProperty(data.optionsChartEditor.playbackSpeed, 1.0)
   public var chartEditorPlaybackSpeed:SaveProperty<Float>;
+  @:saveProperty(data.optionsChartEditor.hiddenPlaybarItems, ['playbarStepNum', 'playbarSelectedNotes', 'playbarSpeed'])
+  public var chartEditorHiddenPlaybarItems:SaveProperty<Array<String>>;
+  @:saveProperty(data.optionsChartEditor.showPlaybarMixer, false)
+  public var chartEditorShowPlaybarMixer:SaveProperty<Bool>;
 
   /**
    * Marks whether a character has been introduced in the Character Select screen.
@@ -428,7 +457,8 @@ class Save implements ConsoleClass implements ISerializable
   @:saveProperty(data.unlocks.oldChar)
   public var oldChar:SaveProperty<Bool>;
 
-  ///
+  @:saveProperty(data.optionsQuickMenu.firstRun, false)
+  public var quickMenuFirstRun:SaveProperty<Bool>;
   /// STAGE EDITOR
   ///
   @:saveProperty(data.optionsStageEditor.previousFiles, [])
@@ -498,8 +528,6 @@ class Save implements ConsoleClass implements ISerializable
     return data.optionsStageEditor.dadChar;
   }
 
-  @:saveProperty(data.optionsQuickMenu.firstRun, false)
-  public var quickMenuFirstRun:SaveProperty<Bool>;
   ///
   /// CAMERA EDITOR OPTIONS
   ///
@@ -509,6 +537,14 @@ class Save implements ConsoleClass implements ISerializable
   public var cameraEditorHasBackup:SaveProperty<Bool>;
   @:saveProperty(data.optionsCameraEditor.zoomToPlayhead, false)
   public var cameraEditorZoomToPlayhead:SaveProperty<Bool>;
+  @:saveProperty(data.optionsCameraEditor.fitCameraToViewport, false)
+  public var cameraEditorFitCameraToViewport:SaveProperty<Bool>;
+
+  ///
+  /// ASSET EDITOR OPTIONS
+  ///
+  @:saveProperty(data.optionsAssetEditor.previousStageFiles, [])
+  public var assetEditorPreviousStageFiles:SaveProperty<Array<String>>;
 
   /// UTIL FUNCTIONS
 
@@ -1360,7 +1396,8 @@ typedef RawSaveData =
   var optionsChartEditor:SaveDataChartEditorOptions;
 
   /**
-   * The user's preferences specific to the Stage Editor.
+   * The user's preferences for the removed Stage Editor.
+   * Nothing reads this anymore. It is kept so older saves that still have it parse cleanly.
    */
   var optionsStageEditor:SaveDataStageEditorOptions;
 
@@ -1368,6 +1405,11 @@ typedef RawSaveData =
    * The user's preferences specific to the Camera Editor.
    */
   var optionsCameraEditor:SaveDataCameraEditorOptions;
+
+  /**
+   * The user's preferences specific to the Asset Editor.
+   */
+  var optionsAssetEditor:SaveDataAssetEditorOptions;
 
   /**
    * The user's preferences specific to the Quick Menu.
@@ -1502,6 +1544,18 @@ typedef SaveDataOptions =
 
   var ?motionBlur:Bool;
 
+  var ?ghostTapping:String;
+
+  var ?noteSplashes:Bool;
+
+  var ?healthBarIconColors:Bool;
+
+  var ?hotReloadMode:String;
+
+  var ?editorAccent:String;
+
+  var ?holdCovers:Bool;
+
   /**
    * If enabled, the strumline is at the bottom of the screen rather than the top.
    * @default `false`
@@ -1566,6 +1620,9 @@ typedef SaveDataOptions =
 
   var arrowRGB:Bool;
 
+  @:optional
+  var noteColors:Array<Int>;
+
   var arrowTransparency:Int;
 
   /**
@@ -1581,10 +1638,29 @@ typedef SaveDataOptions =
   var autoPause:Bool;
 
   /**
+   * If enabled, the game compacts its memory after each screen change, so freed memory is handed back.
+   * @default `true`
+   */
+  @:optional
+  var memoryCleanup:Bool;
+
+  /**
    * If enabled, the game will utilize VSync (or adaptive VSync) on startup.
    * @default `Off`
    */
   var vsyncMode:String;
+
+  /**
+   * If enabled, the game will NVIDIA's Reflex Low Latency on supported deviceson startup.
+   * @default `Off`
+   */
+  var nvReflex:String;
+
+  /**
+   * The graphics API the game will request on startup.
+   * @default `Auto`
+   */
+  var renderer:String;
 
   /**
    * If >0, the game will display a semi-opaque background under the notes.
@@ -1670,6 +1746,13 @@ typedef SaveDataMobileOptions =
    * @default `false`
    */
   var noAds:Bool;
+
+  /**
+   * The render multiplier on mobile, see `funkin.Preferences.renderScale`.
+   * Null means the user has not picked one, so it is detected from the device specs.
+   * @default `null`
+   */
+  var renderScale:Null<Int>;
 }
 #end
 
@@ -1752,7 +1835,7 @@ typedef SaveControlsData =
    * Keybind for advancing cutscenes.
    * @default `Z` and `Space` and `Enter`
    */
-  var ?CUTSCENE_ADVANCE:Array<Int>;
+  var ?CUTSCENE_NEXT:Array<Int>;
 
   /**
    * Keybind for increasing volume.
@@ -1804,6 +1887,7 @@ typedef SaveDataChartEditorOptions =
   var ?noteQuant:Int;
 
   var ?longPressDuration:Float;
+  var ?touchDragDistance:Float;
 
   /**
    * Grid zoom level index in the Chart Editor.
@@ -1872,10 +1956,22 @@ typedef SaveDataChartEditorOptions =
   var ?showDifficultyHeatmap:Bool;
 
   /**
+   * Show a reflection under the characters in transparent preview windows in the Chart Editor.
+   * @default `true`
+   */
+  var ?showPreviewReflections:Bool;
+
+  /**
    * Show a line on every beat in the Chart Editor.
    * @default `true`
    */
   var ?showBeatLines:Bool;
+
+  /**
+   * Shade every other beat darker in the Chart Editor.
+   * @default `false`
+   */
+  var ?showBeatShading:Bool;
 
   /**
    * Show a dim line on every snap of the current note snap in the Chart Editor.
@@ -1912,6 +2008,12 @@ typedef SaveDataChartEditorOptions =
    * @default `0.92`
    */
   var ?gridBackingAlpha:Float;
+
+  /**
+   * The Chart Editor grid appearance: `preview4` or `classic`.
+   * @default `preview4`
+   */
+  var ?gridAppearance:String;
 
   /**
    * Show Subtitles in the Chart Editor.
@@ -2008,10 +2110,23 @@ typedef SaveDataChartEditorOptions =
    * @default `1.0`
    */
   var ?playbackSpeed:Float;
+
+  /**
+   * The ids of the items hidden from the Chart Editor's bottom bar, picked by right clicking it.
+   * @default `['playbarStepNum', 'playbarSelectedNotes', 'playbarSpeed']`
+   */
+  var ?hiddenPlaybarItems:Array<String>;
+
+  /**
+   * Whether the volume mixer bar above the Chart Editor's bottom bar is shown.
+   * @default `false`
+   */
+  var ?showPlaybarMixer:Bool;
 }
 
 /**
- * An anonymous structure containing all the user's options and preferences, specific to the Stage Editor.
+ * An anonymous structure containing all the user's options and preferences, specific to the removed Stage Editor.
+ * Only kept so older saves still parse.
  */
 typedef SaveDataStageEditorOptions =
 {
@@ -2043,10 +2158,11 @@ typedef SaveDataStageEditorOptions =
   var ?angleStep:Float;
 
   /**
-   * Theme in the Stage Editor.
-   * @default `StageEditorTheme.Light`
+   * Theme in the Stage Editor, either `Light` or `Dark`.
+   * This used to be a String backed enum abstract, so it is stored as a plain String.
+   * @default `Light`
    */
-  var ?theme:StageEditorTheme;
+  var ?theme:funkin.ui.debug.stageeditor.StageEditorState.StageEditorTheme;
 
   /**
    * The BF character ID used in testing stages.
@@ -2065,6 +2181,18 @@ typedef SaveDataStageEditorOptions =
    * @default dad
    */
   var ?dadChar:String;
+}
+
+/**
+ * An anonymous structure containing all the user's options and preferences, specific to the Asset Editor.
+ */
+typedef SaveDataAssetEditorOptions =
+{
+  /**
+   * Stage files opened or saved in the Asset Editor, newest first.
+   * @default `[]`
+   */
+  var ?previousStageFiles:Array<String>;
 }
 
 /**
@@ -2096,6 +2224,12 @@ typedef SaveDataCameraEditorOptions =
    * @default `false`
    */
   var ?zoomToPlayhead:Bool;
+
+  /**
+   * Whether the camera preview is fitted to the viewport.
+   * @default `false`
+   */
+  var ?fitCameraToViewport:Bool;
 }
 
 typedef SaveDataQuickMenuOptions =

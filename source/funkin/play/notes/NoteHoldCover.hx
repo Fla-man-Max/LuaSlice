@@ -14,6 +14,15 @@ class NoteHoldCover extends FlxTypedSpriteGroup<FlxSprite>
   public var glow:FlxSprite;
 
   var sparks:FlxSprite;
+  var rgbStyle:Null<NoteStyle> = null;
+  var endOffsets:Array<Float> = [0.0, 0.0];
+  var baseOffsetX:Float = 0;
+  var baseOffsetY:Float = 0;
+
+  function applyRgb(direction:NoteDirection):Void
+  {
+    if (rgbStyle != null) glow.shader = NoteRgb.shaderFor(direction, rgbStyle);
+  }
 
   public function new(noteStyle:NoteStyle)
   {
@@ -32,6 +41,10 @@ class NoteHoldCover extends FlxTypedSpriteGroup<FlxSprite>
 
     // TODO: null check here like how NoteSplash does
     noteStyle.buildHoldCoverSprite(this);
+    rgbStyle = noteStyle.isRgb() ? noteStyle : null;
+    endOffsets = noteStyle.getHoldCoverEndOffsets();
+    baseOffsetX = glow.offset.x;
+    baseOffsetY = glow.offset.y;
 
     glow.animation.onFinish.add(this.onAnimationFinished);
 
@@ -50,18 +63,24 @@ class NoteHoldCover extends FlxTypedSpriteGroup<FlxSprite>
   {
     glow.setPosition(this.x, this.y);
     var direction:NoteDirection = holdNote.noteDirection;
+    applyRgb(direction);
+    glow.offset.set(baseOffsetX, baseOffsetY);
     glow.animation.play('holdCoverStart${direction.colorName.toTitleCase()}');
   }
 
   public function playContinue():Void
   {
     var direction:NoteDirection = holdNote.noteDirection;
+    applyRgb(direction);
+    glow.offset.set(baseOffsetX, baseOffsetY);
     glow.animation.play('holdCover${direction.colorName.toTitleCase()}');
   }
 
   public function playEnd():Void
   {
     var direction:NoteDirection = holdNote.noteDirection;
+    applyRgb(direction);
+    glow.offset.set(baseOffsetX - endOffsets[0], baseOffsetY - endOffsets[1]);
     glow.animation.play('holdCoverEnd${direction.colorName.toTitleCase()}');
   }
 

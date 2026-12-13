@@ -425,13 +425,15 @@ class CharacterSelectState extends MusicBeatSubState
         results.push(Paths.xml('ui/character-select/interface/char-selector-denied'));
 
       case SOUND:
-        results.push(Paths.sound('ui/character-select/sounds/select'));
-        results.push(Paths.sound('ui/character-select/sounds/unlock'));
-        results.push(Paths.sound('ui/character-select/sounds/locked'));
-        results.push(Paths.sound('ui/character-select/sounds/static'));
-        results.push(Paths.sound('ui/character-select/sounds/lights'));
         results.push(Paths.sound('ui/character-select/sounds/confirm'));
+        results.push(Paths.sound('ui/character-select/sounds/lights'));
+        results.push(Paths.sound('ui/character-select/sounds/locked'));
+        results.push(Paths.sound('ui/character-select/sounds/select'));
+        results.push(Paths.sound('ui/character-select/sounds/static'));
+        results.push(Paths.sound('ui/character-select/sounds/unlock'));
         results.push(Paths.sound('ui/main-menu/cancel-menu'));
+
+      case MUSIC:
         results.push(Paths.music('ui/character-select/stay-funky').audio());
 
       case TEXT:
@@ -526,7 +528,7 @@ class CharacterSelectState extends MusicBeatSubState
     FlxG.android.enabled = false;
     #end
 
-    uiStateMachine.transition(Disabled);
+    uiStateMachine.transition(UIState.Disabled);
 
     loadAvailableCharacters();
 
@@ -535,7 +537,7 @@ class CharacterSelectState extends MusicBeatSubState
     bg.scrollFactor.set(0.1, 0.1);
     add(bg);
 
-    var crowd:FunkinSprite = new FunkinSprite(CUTOUT_SIZE, 0).loadTextureAtlas('ui/character-select/interface/crowd', {
+    var crowd:FunkinSprite = new FunkinSprite(CUTOUT_SIZE + 28, 0).loadTextureAtlas('ui/character-select/interface/crowd', {
       applyStageMatrix: true
     });
     crowd.anim.addBySymbol('wholeTimeline', crowd.getDefaultSymbol(), crowd.library.frameRate);
@@ -629,17 +631,26 @@ class CharacterSelectState extends MusicBeatSubState
     add(characterHitbox);
     #end
 
-    selectSound.loadEmbedded(Paths.sound('ui/character-select/sounds/select').toFlxSoundAsset());
+    selectSound.loadAudio(Paths.sound('ui/character-select/sounds/select').toFlxSoundAsset());
     selectSound.volume = 0.7;
+
     FlxG.sound.list.add(selectSound);
+    FlxG.sound.defaultSoundGroup.add(unlockSound);
 
-    unlockSound.loadEmbedded(Paths.sound('ui/character-select/sounds/unlock').toFlxSoundAsset());
+    unlockSound.loadAudio(Paths.sound('ui/character-select/sounds/unlock').toFlxSoundAsset());
     unlockSound.volume = 0.7;
-    FlxG.sound.list.add(unlockSound);
 
-    lockedSound.loadEmbedded(Paths.sound('ui/character-select/sounds/locked').toFlxSoundAsset());
+    FlxG.sound.list.add(unlockSound);
+    FlxG.sound.defaultSoundGroup.add(unlockSound);
+
+    lockedSound.loadAudio(Paths.sound('ui/character-select/sounds/locked').toFlxSoundAsset());
     lockedSound.volume = 0.7;
+
     FlxG.sound.list.add(lockedSound);
+    FlxG.sound.defaultSoundGroup.add(lockedSound);
+
+    // Pre-caching the menu music for later.
+    // FlxG.sound.cache(Paths.sound('ui/character-select/stay-funky/stay-funky').toFlxSoundAsset());
 
     icons.doIntroTween();
 
@@ -706,10 +717,11 @@ class CharacterSelectState extends MusicBeatSubState
     var blackScreen:FunkinSprite = new FunkinSprite(-(FlxG.width * 0.5), -(FlxG.height * 0.5)).makeSolidColor(FlxG.width * 2, FlxG.height * 2, 0xFF000000);
     add(blackScreen);
 
-    introSound.loadEmbedded(Paths.sound('ui/character-select/sounds/lights').toFlxSoundAsset());
+    introSound.loadAudio(Paths.sound('ui/character-select/sounds/lights').toFlxSoundAsset());
     introSound.volume = 0;
 
     FlxG.sound.list.add(introSound);
+    FlxG.sound.defaultSoundGroup.add(introSound);
 
     openSubState(new IntroSubState());
 
@@ -736,7 +748,7 @@ class CharacterSelectState extends MusicBeatSubState
   {
     if (locksToUnlock.length > 0)
     {
-      uiStateMachine.transition(UnlockAnimation);
+      uiStateMachine.transition(UIState.UnlockAnimation);
 
       // We loop the idle animation since there's no music playing during the unlock sequence
       // Without looping, the characters would bop once and awkwardly remain static for 2 seconds
@@ -879,13 +891,13 @@ class CharacterSelectState extends MusicBeatSubState
 
   function playMenuMusic():Void
   {
-    FunkinSound.playMusic('ui/character-select/stay-funky/stay-funky', {
-      startingVolume: 1,
+    FunkinSound.playMusicTrack(Paths.music('ui/character-select/stay-funky'), {
+      volume: 1,
       overrideExisting: true,
-      restartTrack: true,
-      onLoad: () ->
+      forceRestart: true,
+      onLoad: (_) ->
       {
-        uiStateMachine.transition(Idle);
+        uiStateMachine.transition(UIState.Idle);
 
         characters.dispatchEvent(new ScriptEvent(CREATE));
       }
@@ -1023,12 +1035,12 @@ class CharacterSelectState extends MusicBeatSubState
       return;
     }
 
-    uiStateMachine.transition(CharacterSelected);
+    uiStateMachine.transition(UIState.CharacterSelected);
 
     inputHandler.reset();
     cursors.confirm();
 
-    FunkinSound.playOnce(Paths.sound('ui/character-select/sounds/confirm').toFlxSoundAsset());
+    FunkinSound.playSoundOnce(Paths.sound('ui/character-select/sounds/confirm'));
 
     var event:CharacterSelectScriptEvent = CharacterSelectScriptEvent.get(CHARACTER_CONFIRMED, currentCharacterId);
     dispatchEvent(event);
@@ -1063,7 +1075,7 @@ class CharacterSelectState extends MusicBeatSubState
 
   function deselectCharacter():Void
   {
-    uiStateMachine.transition(Idle);
+    uiStateMachine.transition(UIState.Idle);
 
     selectTimer.cancel();
     cursors.unconfirm();
@@ -1118,7 +1130,7 @@ class CharacterSelectState extends MusicBeatSubState
 
     wentBackToFreeplay = true;
 
-    FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu').toFlxSoundAsset());
+    FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/cancel-menu'));
     FlxTween.tween(FlxG.sound.music, {
       volume: 0.0
     }, 0.7, {
@@ -1130,7 +1142,7 @@ class CharacterSelectState extends MusicBeatSubState
 
   function goToFreeplay():Void
   {
-    uiStateMachine.transition(Exiting);
+    uiStateMachine.transition(UIState.Exiting);
 
     autoFollow = false;
 

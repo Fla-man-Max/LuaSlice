@@ -104,9 +104,19 @@ class NoteSprite extends FunkinSprite
     if (frames == null) return value;
 
     playNoteAnimation(value);
+    applyRgb(value);
 
     this.direction = value;
     return this.direction;
+  }
+
+  var rgbStyle:Null<NoteStyle> = null;
+
+  function applyRgb(value:Int):Void
+  {
+    if (rgbStyle == null) return;
+    angle = NoteRgb.angleFor(value);
+    shader = NoteRgb.shaderFor(value, rgbStyle);
   }
 
   /**
@@ -194,6 +204,8 @@ class NoteSprite extends FunkinSprite
   public function setupNoteGraphic(noteStyle:NoteStyle):Void
   {
     noteStyle.buildNoteSprite(this);
+    rgbStyle = noteStyle.isRgb() ? noteStyle : null;
+    if (rgbStyle == null) angle = 0;
     updateMotionBlur();
 
     // `false` disables the update() function for performance.
@@ -247,6 +259,12 @@ class NoteSprite extends FunkinSprite
 
   public function desaturate():Void
   {
+    if (rgbStyle != null)
+    {
+      this.shader = NoteRgb.shaderFor(direction, rgbStyle, true);
+      return;
+    }
+
     this.hsvShader.saturation = 0.2;
     this.shader = this.hsvShader;
   }

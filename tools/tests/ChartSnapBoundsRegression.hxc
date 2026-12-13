@@ -1,0 +1,46 @@
+import flixel.FlxG;
+import funkin.modding.module.Module;
+import funkin.save.Save;
+import funkin.ui.debug.charting.ChartEditorState;
+import funkin.ui.debug.charting.handlers.editor.ChartEditorPreferencesHandler;
+
+class ChartSnapBoundsRegression extends Module
+{
+  var phase = 0;
+  var elapsed = 0.0;
+
+  public function new() { super('chart-snap-bounds-regression', 500); }
+
+  override function onUpdate(event)
+  {
+    elapsed += event.elapsed;
+    if (phase == 0 && elapsed > 2)
+    {
+      phase = 1;
+      elapsed = 0;
+      FlxG.autoPause = false;
+      FlxG.switchState(() -> new ChartEditorState({loadFromTemplate: 'tutorial'}));
+    }
+    else if (phase == 1 && elapsed > 2 && Std.isOfType(FlxG.state, ChartEditorState))
+    {
+      phase = 2;
+      var editor = FlxG.state;
+      editor.noteSnapQuantIndex = -100;
+      if (editor.noteSnapQuantIndex != 0 || editor.noteSnapQuant != ChartEditorState.SNAP_QUANTS[0])
+        throw 'Negative note snapping index escaped the valid preference range';
+      var last = ChartEditorState.SNAP_QUANTS.length - 1;
+      editor.noteSnapQuantIndex = 100000;
+      if (editor.noteSnapQuantIndex != last || editor.noteSnapQuant != ChartEditorState.SNAP_QUANTS[last])
+        throw 'Oversized note snapping index escaped the valid preference range';
+      Save.instance.chartEditorNoteQuant.value = -20;
+      ChartEditorPreferencesHandler.loadPreferences(editor);
+      if (editor.noteSnapQuantIndex != 0 || !Math.isFinite(editor.noteSnapRatio))
+        throw 'An invalid saved snapping preference broke editor coordinates';
+      editor.noteSnapQuantIndex = ChartEditorState.BASE_QUANT_INDEX;
+      ChartEditorPreferencesHandler.writePreferences(editor, false);
+      if (Save.instance.chartEditorNoteQuant.value != ChartEditorState.BASE_QUANT_INDEX)
+        throw 'Normal snapping preferences no longer save';
+      trace('CHART_SNAP_BOUNDS_OK');
+    }
+  }
+}

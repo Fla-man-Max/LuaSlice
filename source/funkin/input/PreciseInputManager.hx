@@ -372,12 +372,19 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
   {
     final buttonId:FlxGamepadInputID = switch (axis)
     {
-      case TRIGGER_LEFT: LEFT_TRIGGER;
-      case TRIGGER_RIGHT: RIGHT_TRIGGER;
-      default: return;
-    };
-    final bindings = _buttonList.get(gamepad.id);
-    if (bindings == null || bindings.indexOf(buttonId) == -1) return;
+      case TRIGGER_LEFT:
+        LEFT_TRIGGER;
+      case TRIGGER_RIGHT:
+        RIGHT_TRIGGER;
+      default:
+        return;
+    }
+
+    var buttonListEntry = _buttonList.get(gamepad.id);
+    if (buttonListEntry == null || buttonListEntry.indexOf(buttonId) == -1) return;
+
+    var keyCode:Int = -1 - axis;
+
     updateButtonStates(gamepad, buttonId, value > gamepad.deadZone);
     final direction = getDirectionForButton(gamepad, buttonId);
     if (getInputByButton(gamepad, buttonId)?.justPressed ?? false)
@@ -442,7 +449,8 @@ class PreciseInputList extends FlxKeyList
 {
   var _preciseInputManager:PreciseInputManager;
 
-  public function new(state:FlxInputState, preciseInputManager:FlxKeyManager<Dynamic, Dynamic>)
+  public function new(state:FlxInputState,
+    preciseInputManager:FlxKeyManager<Dynamic, Dynamic>)
   {
     super(state, preciseInputManager);
 

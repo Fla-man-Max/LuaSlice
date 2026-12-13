@@ -31,6 +31,13 @@ class UpstreamEditorRegression extends Module
 
   public function new() { super('upstream-editor-regression', 500); }
 
+  override function onCreate(event)
+  {
+    super.onCreate(event);
+    Preferences.autoPause = false;
+    FlxG.autoPause = false;
+  }
+
   function check(name, callback)
   {
     try

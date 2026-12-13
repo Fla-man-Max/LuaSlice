@@ -1,0 +1,21 @@
+{
+  "healthBar": {
+    "assetPath": "gameplay/general/health-bar",
+    "scale": 1.0,
+    "isPixel": false,
+    "distanceFromEdge": 72,
+    "offsets": [0, 0],
+    "inset": 4,
+    "opponentColor": [255, 0, 0],
+    "playerColor": [102, 255, 51]
+  },
+  "scoreText": {
+    "font": "ui/fonts/vcr-bmp",
+    "x": -190,
+    "y": 30,
+    "borderColor": [0, 0, 0],
+    "letterSpacing": -1,
+    "format": "Score: {score}",
+    "botPlayText": "Bot Play Enabled"
+  }
+}

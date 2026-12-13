@@ -12,6 +12,7 @@ import flixel.tweens.FlxEase;
 import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
 import flixel.util.FlxDirection;
+import funkin.assets.Paths;
 import funkin.audio.FunkinSound;
 import funkin.graphics.FunkinCamera;
 import funkin.graphics.FunkinSprite;
@@ -26,7 +27,9 @@ import funkin.ui.transition.Transition;
 import funkin.ui.transition.preload.hotreload.HotReloadState;
 import funkin.util.FileUtil;
 import funkin.util.PropertyAnimator;
+import funkin.util.stateMachine.StateMachine;
 import haxe.io.Path;
+import luaslice.psych.PsychMod;
 #if android
 import funkin.external.android.DataFolderUtil;
 #elseif ios
@@ -184,6 +187,26 @@ class ModMenuState extends MusicBeatState
   var disabledModItems:ModMenuItemList = new ModMenuItemList();
   var enabledModItems:ModMenuItemList = new ModMenuItemList();
 
+  var otherDisabledItems:ModMenuItemList = new ModMenuItemList();
+  var otherEnabledItems:ModMenuItemList = new ModMenuItemList();
+  var otherLists:ModListManager;
+  var onPsychPage:Bool = false;
+  var buttonSwitchPsych:ModMenuButton = new ModMenuButton();
+  var buttonSwitchLua:ModMenuButton = new ModMenuButton();
+  var dragText:FlxText;
+  var errorPanel:ModMenuErrorPanel;
+  var warningView:ModMenuWarningView;
+  var shownWarnings:Null<Array<String>> = null;
+  var shownWarningCount:Int = -1;
+  var nativeLeftX:Float = 0;
+  var nativeTopY:Float = 0;
+
+  var bgTint:funkin.graphics.shaders.ModMenuTintShader;
+  var tintModId:Null<String> = null;
+  var tintColor:FlxColor = FlxColor.WHITE;
+  var tintAmount:Float = 0;
+  var tintTween:Null<FlxTween> = null;
+
   /**
    * The dependency rules, disk sync and apply logic for both the enabled and disabled mod lists.
    */
@@ -197,6 +220,8 @@ class ModMenuState extends MusicBeatState
   var selection:ModMenuSelection = DisabledModList;
   var openFolderAnimator:PropertyAnimator;
   var doneButtonAnimator:PropertyAnimator;
+  var switchPsychAnimator:PropertyAnimator;
+  var switchLuaAnimator:PropertyAnimator;
   var lastSelectDir:Null<FlxDirection> = null;
   var menuBG:FunkinSprite;
 
@@ -205,7 +230,7 @@ class ModMenuState extends MusicBeatState
     super();
 
     ambience = new ModMenuAmbience({
-      baseAmbiencePath: 'ui/mods/mod-menu-ambience/mod-menu-ambience',
+      baseAmbiencePath: 'ui/mods/mod-menu-ambience',
       randomSoundPath: 'ui/mods/sounds',
       randomSoundWait: 7.0,
       randomTimeRange: FlxPoint.get(6.0, 10.0),
@@ -221,10 +246,15 @@ class ModMenuState extends MusicBeatState
     {
       selection = newSelection;
     });
+    otherLists = new ModListManager(otherDisabledItems, otherEnabledItems, (newSelection) ->
+    {
+      selection = newSelection;
+    });
+    otherLists.psychPage = true;
 
     // uiState
     uiState = new UIStateMachine();
-    uiState.onStateChanged(onUIStateChange);
+    uiState.onStateChange.add(onUIStateChange);
   }
 
   override public function create():Void
@@ -261,6 +291,8 @@ class ModMenuState extends MusicBeatState
     menuBG.screenCenter();
     menuBG.scrollFactor.set(0, 0);
     menuBG.zIndex = 0;
+    bgTint = new funkin.graphics.shaders.ModMenuTintShader();
+    menuBG.shader = bgTint;
     add(menuBG);
 
     dropShadowUI = new DropShadowLayer(cast FlxG.camera, 0xA91E1E1E, 2, 2);
@@ -297,12 +329,15 @@ class ModMenuState extends MusicBeatState
     rightRectangle.zIndex = 10;
     add(rightRectangle);
 
+    nativeLeftX = leftRectangle.x;
+    nativeTopY = leftRectangle.y;
+
     var dragTextWidth:Float = leftRectangle.width + rightRectangle.width + distanceBetweenRectangles;
-    var dragText:FlxText = new FlxText(leftRectangle.x, FlxG.height * 0.13, dragTextWidth, 'Drag packs onto this window to add new stuff');
+    dragText = new FlxText(leftRectangle.x, FlxG.height * 0.13, dragTextWidth, 'Drag packs onto this window to add new stuff');
     #if FEATURE_TOUCH_CONTROLS
     dragText.text = 'Tap a mod to move it, hold and drag to reorder';
     #end
-    dragText.setFormat(funkin.assets.Paths.font('ui/fonts/FunkinLingLong', 'otf'), 32, FlxColor.WHITE, FlxTextAlign.CENTER);
+    dragText.setFormat(Paths.font('ui/fonts/FunkinLingLong', 'otf'), 32, FlxColor.WHITE, FlxTextAlign.CENTER);
     dragText.scale.set(1, 0.8);
     dragText.letterSpacing = 5;
     dragText.zIndex = 10;
@@ -318,7 +353,19 @@ class ModMenuState extends MusicBeatState
     disabledModItems.addElements();
     add(disabledModItems);
 
+    otherEnabledItems.zIndex = 15;
+    otherEnabledItems.addElements();
+    add(otherEnabledItems);
+
+    otherDisabledItems.zIndex = 15;
+    otherDisabledItems.addElements();
+    add(otherDisabledItems);
+
+    otherEnabledItems.setShown(false);
+    otherDisabledItems.setShown(false);
+
     lists.attachTransitionLayer(20);
+    otherLists.attachTransitionLayer(20);
 
     enabledModItems.titleText.x = rightRectangle.x + (rightRectangle.width / 2) - (enabledModItems.titleText.width / 2);
     enabledModItems.titleText.y = rightRectangle.y + 14;
@@ -392,13 +439,47 @@ class ModMenuState extends MusicBeatState
     hitboxOpenFolder.updateHitbox();
     hitboxOpenFolder.camera = camHUD;
 
+    buttonSwitchPsych.loadTexture('ui/mods/SwitchPsychMods');
+    buttonSwitchPsych.graphicName = 'SwitchPsychMods';
+    buttonSwitchPsych.scale.set(0.56, 0.56);
+    buttonSwitchPsych.updateHitbox();
+    buttonSwitchPsych.x = FlxG.width - buttonSwitchPsych.width - 12 - FullScreenScaleMode.gameCutoutSize.x / 10;
+    buttonSwitchPsych.y = 8;
+    buttonSwitchPsych.zIndex = 1000;
+    buttonSwitchPsych.camera = camHUD;
+    add(buttonSwitchPsych);
+
+    buttonSwitchLua.loadTexture('ui/mods/SwitchLuaSlice');
+    buttonSwitchLua.graphicName = 'SwitchLuaSlice';
+    buttonSwitchLua.scale.set(0.65, 0.65);
+    buttonSwitchLua.updateHitbox();
+    buttonSwitchLua.x = 10 + FullScreenScaleMode.gameCutoutSize.x / 10;
+    buttonSwitchLua.y = FlxG.height * 0.89;
+    buttonSwitchLua.zIndex = 1000;
+    buttonSwitchLua.camera = camHUD;
+    buttonSwitchLua.visible = false;
+    add(buttonSwitchLua);
+
+    errorPanel = new ModMenuErrorPanel();
+    errorPanel.zIndex = 1000;
+    errorPanel.setCamera(camHUD);
+    add(errorPanel);
+
+    warningView = new ModMenuWarningView();
+    warningView.zIndex = 3000;
+    warningView.setCamera(camHUD);
+    add(warningView);
+
     openFolderAnimator = buttonOpenFolder.createPressAnimator(0.65, 0.72);
     doneButtonAnimator = buttonDone.createPressAnimator(0.65, 0.72);
+    switchPsychAnimator = buttonSwitchPsych.createPressAnimator(0.56, 0.62);
+    switchLuaAnimator = buttonSwitchLua.createPressAnimator(0.65, 0.72);
 
     installer = new ModMenuInstaller(highlightNewMod, (enabled) ->
     {
       uiState.transition((enabled) ? Idle : Disabled);
     });
+
     installer.build(camHUD);
 
     enabledModItems.repositionItems();
@@ -432,9 +513,11 @@ class ModMenuState extends MusicBeatState
       disabledModItems.deselectAll();
     }
 
+    #if ((sys && !mobile) || (js && html5))
     FlxG.stage.window.onDropFile.add(onDropFile);
     FlxG.stage.window.onDropBegin.add(startFileDropHover);
     FlxG.stage.window.onDropComplete.add(hideFileDropHover);
+    #end
 
     FlxG.autoPause = false;
 
@@ -464,7 +547,7 @@ class ModMenuState extends MusicBeatState
 
   function pressBackButton():Void
   {
-    if (uiState.is(Exiting) || !uiState.transition(Exiting)) return;
+    if (uiState.is(Exiting) || !uiState.transition(UIState.Exiting)) return;
     backPressStage = 1;
     playBackButtonAnimation('press', true);
   }
@@ -478,14 +561,173 @@ class ModMenuState extends MusicBeatState
 
   function hideFileDropHover(x:Float, y:Float):Void
   {
-    if (!canDropFiles()) return;
-
     installer.hideDropOverlay();
+  }
+
+  function modColor(item:Null<ModMenuItem>):Null<FlxColor>
+  {
+    var raw:Null<String> = item?.mod?.metadata?.get('color');
+    if (raw == null) return null;
+    var parts:Array<String> = raw.split(',');
+    if (parts.length < 3) return null;
+    var red:Null<Int> = Std.parseInt(parts[0]);
+    var green:Null<Int> = Std.parseInt(parts[1]);
+    var blue:Null<Int> = Std.parseInt(parts[2]);
+    if (red == null || green == null || blue == null) return null;
+    return FlxColor.fromRGB(red, green, blue);
+  }
+
+  function updateBackgroundTint():Void
+  {
+    var item:Null<ModMenuItem> = switch (selection)
+    {
+      case DisabledModList:
+        disabledModItems.selectedModItem;
+      case EnabledModList:
+        enabledModItems.selectedModItem;
+      default:
+        null;
+    };
+
+    var wanted:Null<FlxColor> = modColor(item);
+    var wantedId:Null<String> = wanted == null || item == null ? null : item.getModId();
+    if (wantedId == tintModId) return;
+    tintModId = wantedId;
+
+    tintTween?.cancel();
+
+    var fromColor:FlxColor = tintColor;
+    var fromAmount:Float = tintAmount;
+    var toColor:FlxColor = wanted ?? tintColor;
+    var toAmount:Float = wanted == null ? 0.0 : 1.0;
+    if (fromAmount <= 0.01) fromColor = toColor;
+
+    tintTween = FlxTween.num(0, 1, 0.35, {ease: FlxEase.quadOut}, (value:Float) ->
+    {
+      tintColor = FlxColor.interpolate(fromColor, toColor, value);
+      tintAmount = fromAmount + (toAmount - fromAmount) * value;
+      bgTint.setColor(tintColor);
+      bgTint.setAmount(tintAmount);
+    });
+  }
+
+  function switchPage(playSound:Bool = true):Void
+  {
+    if (lists.hasTransitions || otherLists.hasTransitions || !uiState.canInteract()) return;
+
+    if (playSound) FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {volume: 0.4});
+
+    disabledModItems.setShown(false);
+    enabledModItems.setShown(false);
+
+    var swapDisabled:ModMenuItemList = disabledModItems;
+    var swapEnabled:ModMenuItemList = enabledModItems;
+    var swapLists:ModListManager = lists;
+    disabledModItems = otherDisabledItems;
+    enabledModItems = otherEnabledItems;
+    lists = otherLists;
+    otherDisabledItems = swapDisabled;
+    otherEnabledItems = swapEnabled;
+    otherLists = swapLists;
+
+    onPsychPage = !onPsychPage;
+    heldDirection = null;
+    errorPanel.visible = false;
+
+    disabledModItems.setShown(true);
+    enabledModItems.setShown(true);
+    applyPageLayout();
+
+    openFolderAnimator.playAnimation('deselect');
+    doneButtonAnimator.playAnimation('deselect');
+    switchPsychAnimator.playAnimation('deselect');
+    switchLuaAnimator.playAnimation('deselect');
+    playBackButtonAnimation('idle');
+
+    var usingTouch:Bool = false;
+
+    #if FEATURE_TOUCH_CONTROLS
+    if (!ControlsHandler.usingExternalInputDevice)
+    {
+      usingTouch = true;
+    }
+    #end
+
+    disabledModItems.deselectAll();
+    enabledModItems.deselectAll();
+
+    if (disabledModItems.modItems.length > 0)
+    {
+      selection = DisabledModList;
+      if (!usingTouch) disabledModItems.selectFirstItem();
+    }
+    else if (enabledModItems.modItems.length > 0)
+    {
+      selection = EnabledModList;
+      if (!usingTouch) enabledModItems.selectFirstItem();
+    }
+    else
+    {
+      selection = Done;
+      doneButtonAnimator.playAnimation('select');
+    }
+
+    lastColumnLeft = selection == DisabledModList;
+    oldSelection = selection;
+    this.refresh();
+  }
+
+  function applyPageLayout():Void
+  {
+    final gap:Float = 35;
+
+    if (onPsychPage)
+    {
+      leftRectangle.x = (FlxG.width - (leftRectangle.width + rightRectangle.width + gap)) / 2;
+      leftRectangle.y = FlxG.height * 0.13;
+    }
+    else
+    {
+      leftRectangle.x = nativeLeftX;
+      leftRectangle.y = nativeTopY;
+    }
+    rightRectangle.x = leftRectangle.x + leftRectangle.width + gap;
+    rightRectangle.y = leftRectangle.y;
+
+    disabledModItems.x = leftRectangle.x;
+    disabledModItems.y = leftRectangle.y;
+    enabledModItems.x = rightRectangle.x;
+    enabledModItems.y = rightRectangle.y;
+
+    enabledModItems.titleText.x = rightRectangle.x + (rightRectangle.width / 2) - (enabledModItems.titleText.width / 2);
+    enabledModItems.titleText.y = rightRectangle.y + 14;
+    disabledModItems.titleText.x = leftRectangle.x + (leftRectangle.width / 2) - (disabledModItems.titleText.width / 2);
+    disabledModItems.titleText.y = leftRectangle.y + 14;
+
+    enabledModItems.clipRect = FlxRect.get(rightRectangle.x, rightRectangle.y + 60, rightRectangle.width, rightRectangle.height - 75);
+    disabledModItems.clipRect = FlxRect.get(leftRectangle.x, leftRectangle.y + 60, leftRectangle.width, leftRectangle.height - 75);
+
+    enabledModItems.repositionItems();
+    disabledModItems.repositionItems();
+    enabledModItems.snapScroll();
+    disabledModItems.snapScroll();
+    enabledModItems.updateScrollbar();
+    disabledModItems.updateScrollbar();
+
+    buttonBackToMenu.x = disabledModItems.x - 50 - FullScreenScaleMode.gameCutoutSize.x / 10;
+    buttonDone.x = onPsychPage ? (FlxG.width - buttonDone.width) / 2 : scene.carBattery.x - 100;
+    buttonOpenFolder.visible = !onPsychPage;
+    hitboxOpenFolder.x = onPsychPage ? -2000 : buttonOpenFolder.x;
+    dragText.visible = !onPsychPage;
+    buttonSwitchPsych.visible = !onPsychPage;
+    buttonSwitchLua.visible = onPsychPage;
+    camCharacters.visible = !onPsychPage;
+    dropShadowCharacters.visible = !onPsychPage;
   }
 
   function rescanFolder():Void
   {
-    if (lists.hasFolderChanged())
+    if (lists.hasFolderChanged() || otherLists.hasFolderChanged())
     {
       trace(' MOD MENU '.bold().bg_orange() + ' Mod folder changed, refreshing list.');
       refreshModList();
@@ -502,9 +744,11 @@ class ModMenuState extends MusicBeatState
     installer?.destroy();
 
     FlxG.autoPause = Preferences.autoPause;
+    #if ((sys && !mobile) || (js && html5))
     FlxG.stage.window.onDropFile.remove(onDropFile);
     FlxG.stage.window.onDropBegin.remove(startFileDropHover);
     FlxG.stage.window.onDropComplete.remove(hideFileDropHover);
+    #end
 
     ambience.destroy();
 
@@ -575,7 +819,7 @@ class ModMenuState extends MusicBeatState
     switch (installer.popup.state)
     {
       case Downloading:
-        if (controls.BACK_P) installer.cancelOneClick();
+        if (controls.BACK_P #if FEATURE_TOUCH_CONTROLS || installer.popup.wasTapped() #end) installer.cancelOneClick();
 
       case Result:
         // The card clears itself, this is only here for a player who doesn't want to wait on it.
@@ -613,6 +857,8 @@ class ModMenuState extends MusicBeatState
     if (!uiState.is(Exiting)) scene.updateBlink(elapsed);
 
     syncInteractionState();
+    updateBackgroundTint();
+    updateErrorPanel();
 
     handleInput(elapsed);
 
@@ -643,8 +889,59 @@ class ModMenuState extends MusicBeatState
 
   // INPUT //
 
+  function updateErrorPanel():Void
+  {
+    var list:Array<String> = PsychMod.warnings;
+    var shown:Bool = onPsychPage && list.length > 0 && !warningView.isOpen;
+    errorPanel.visible = shown;
+    if (!shown) return;
+
+    if (shownWarnings != list || shownWarningCount != list.length)
+    {
+      shownWarnings = list;
+      shownWarningCount = list.length;
+      errorPanel.setWarnings(list);
+    }
+  }
+
+  function openWarnings():Void
+  {
+    if (!onPsychPage || PsychMod.warnings.length == 0) return;
+
+    heldDirection = null;
+    FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {volume: 0.4});
+    warningView.show('Psych import warnings (${PsychMod.warnings.length})', PsychMod.warnings);
+  }
+
+  function handleWarningViewInput():Void
+  {
+    if (controls.BACK_P || controls.ACCEPT_P || FlxG.keys.justPressed.I)
+    {
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/cancel-menu'), {volume: 0.4});
+      warningView.hide();
+    }
+    else if (controls.UI_RIGHT_P || controls.UI_DOWN_P)
+    {
+      warningView.turnPage(1);
+    }
+    else if (controls.UI_LEFT_P || controls.UI_UP_P)
+    {
+      warningView.turnPage(-1);
+    }
+    else if (FlxG.mouse.justReleased #if FEATURE_TOUCH_CONTROLS || TouchUtil.justReleased #end)
+    {
+      if (!warningView.turnPage(1)) warningView.hide();
+    }
+  }
+
   function handleInput(elapsed:Float):Void
   {
+    if (warningView.isOpen)
+    {
+      handleWarningViewInput();
+      return;
+    }
+
     #if FEATURE_ONE_CLICK_INSTALL
     // The install overlay is modal, so it gets first refusal on every input.
     if (installer.popup != null && installer.popup.isBlocking())
@@ -696,7 +993,7 @@ class ModMenuState extends MusicBeatState
   }
 
   var acceptDelay:Float = 0;
-  var oldSelection:ModMenuSelection;
+  var oldSelection:ModMenuSelection = DisabledModList;
   var playingElectrocution:Bool = false;
 
   /**
@@ -704,6 +1001,14 @@ class ModMenuState extends MusicBeatState
    */
   function playElectrocutionSequence():Void
   {
+    if (onPsychPage)
+    {
+      doneButtonAnimator.playAnimation('accept');
+      uiState.transition(Exiting);
+      applyModlist();
+      return;
+    }
+
     var bgColor:FlxColor = menuBG.color;
 
     scene.playElectrocutionSequence(() ->
@@ -719,7 +1024,7 @@ class ModMenuState extends MusicBeatState
       });
 
     doneButtonAnimator.playAnimation('accept');
-    uiState.transition(Exiting);
+    uiState.transition(UIState.Exiting);
   }
 
   // NAVIGATION //
@@ -735,12 +1040,14 @@ class ModMenuState extends MusicBeatState
    */
   function getNavTargets(from:ModMenuSelection, direction:FlxDirection):Array<ModMenuSelection>
   {
+    var bottomLeft:ModMenuSelection = onPsychPage ? SwitchPage : OpenModsFolder;
+
     return switch ([from, direction])
     {
       case [DisabledModList, FlxDirection.UP]:
         [BackToMenu];
       case [DisabledModList, FlxDirection.DOWN]:
-        [OpenModsFolder];
+        [bottomLeft, Done];
       case [
         DisabledModList,
         FlxDirection.LEFT | FlxDirection.RIGHT
@@ -748,23 +1055,21 @@ class ModMenuState extends MusicBeatState
         [EnabledModList];
 
       case [EnabledModList, FlxDirection.UP]:
-        [BackToMenu];
+        onPsychPage ? [BackToMenu] : [SwitchPage, BackToMenu];
       case [EnabledModList, FlxDirection.DOWN]:
         [Done];
-      case [
-        EnabledModList,
-        FlxDirection.LEFT | FlxDirection.RIGHT
-      ]:
-        [DisabledModList];
+      case [EnabledModList, FlxDirection.LEFT]:
+        [DisabledModList, OpenModsFolder];
+      case [EnabledModList, FlxDirection.RIGHT]:
+        [OpenModsFolder];
 
       case [OpenModsFolder, FlxDirection.UP]:
         [DisabledModList, EnabledModList, BackToMenu];
       case [OpenModsFolder, FlxDirection.DOWN]:
         [BackToMenu];
-      case [
-        OpenModsFolder,
-        FlxDirection.LEFT | FlxDirection.RIGHT
-      ]:
+      case [OpenModsFolder, FlxDirection.LEFT]:
+        [EnabledModList, DisabledModList];
+      case [OpenModsFolder, FlxDirection.RIGHT]:
         [Done];
 
       case [Done, FlxDirection.UP]:
@@ -775,13 +1080,24 @@ class ModMenuState extends MusicBeatState
         Done,
         FlxDirection.LEFT | FlxDirection.RIGHT
       ]:
-        [OpenModsFolder];
+        [bottomLeft];
 
       // The back button remembers which column you came from, so its jiffy
       case [BackToMenu, FlxDirection.DOWN]:
         lastColumnLeft ? [DisabledModList, EnabledModList] : [EnabledModList, DisabledModList];
       case [BackToMenu, FlxDirection.UP]:
-        lastColumnLeft ? [OpenModsFolder, Done] : [Done, OpenModsFolder];
+        lastColumnLeft ? [bottomLeft, Done] : [Done, bottomLeft];
+      case [BackToMenu, FlxDirection.RIGHT]:
+        onPsychPage ? [] : [SwitchPage];
+
+      case [SwitchPage, FlxDirection.UP]:
+        onPsychPage ? [DisabledModList, EnabledModList, BackToMenu] : [];
+      case [SwitchPage, FlxDirection.DOWN]:
+        onPsychPage ? [BackToMenu] : [EnabledModList, DisabledModList];
+      case [SwitchPage, FlxDirection.LEFT]:
+        onPsychPage ? [] : [BackToMenu];
+      case [SwitchPage, FlxDirection.RIGHT]:
+        onPsychPage ? [Done] : [];
       default:
         [];
     }
@@ -800,6 +1116,8 @@ class ModMenuState extends MusicBeatState
         disabledModItems.modItems.length > 0;
       case EnabledModList:
         enabledModItems.modItems.length > 0;
+      case OpenModsFolder:
+        !onPsychPage;
       default:
         true;
     }
@@ -934,7 +1252,7 @@ class ModMenuState extends MusicBeatState
 
     var movingUp:Bool = direction == FlxDirection.UP;
 
-    if (list != null && (movingUp || direction == FlxDirection.DOWN))
+    if (list != null && list.modItems.length > 0 && (movingUp || direction == FlxDirection.DOWN))
     {
       // Holding control moves the mod itself instead of the selection.
       if (selection == EnabledModList && FlxG.keys.pressed.CONTROL)
@@ -962,8 +1280,22 @@ class ModMenuState extends MusicBeatState
   {
     if (controls.BACK_P)
     {
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu'), 0.4);
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/cancel-menu'), {
+        volume: 0.4
+      });
       pressBackButton();
+      return;
+    }
+
+    if ((FlxG.keys.justPressed.P && !onPsychPage) || (FlxG.keys.justPressed.L && onPsychPage))
+    {
+      switchPage();
+      return;
+    }
+
+    if (onPsychPage && (FlxG.keys.justPressed.I || (controls.RESET_P && errorPanel.visible) || (errorPanel.visible && FlxG.mouse.justReleased && FlxG.mouse.overlaps(errorPanel.bar, camHUD))))
+    {
+      openWarnings();
       return;
     }
 
@@ -975,7 +1307,9 @@ class ModMenuState extends MusicBeatState
     {
       heldDirection = null;
 
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {
+        volume: 0.4
+      });
       enabledModItems.repositionItems();
       disabledModItems.repositionItems();
 
@@ -990,6 +1324,8 @@ class ModMenuState extends MusicBeatState
           openFolderAnimator.onFinish = openModsFolder;
         case Done:
           playElectrocutionSequence();
+        case SwitchPage:
+          switchPage(false);
         case BackToMenu:
           pressBackButton();
       }
@@ -1021,11 +1357,11 @@ class ModMenuState extends MusicBeatState
   {
     if (uiState.is(Idle) && lists.hasTransitions)
     {
-      uiState.transition(Interacting);
+      uiState.transition(UIState.Interacting);
     }
     else if (uiState.is(Interacting) && !lists.hasTransitions)
     {
-      uiState.transition(Idle);
+      uiState.transition(UIState.Idle);
     }
   }
 
@@ -1034,7 +1370,7 @@ class ModMenuState extends MusicBeatState
    * @param previous The previous state we were in.
    * @param current The current state we have now.
    */
-  function onUIStateChange(previous:UIState, current:UIState):Void
+  function onUIStateChange(result:StateTransitionResult):Void
   {
     heldDirection = null;
   }
@@ -1077,7 +1413,9 @@ class ModMenuState extends MusicBeatState
     if (enabledModItems.modItems.indexOf(touchItem) == index) touchReorderSlot = slot;
     else
     {
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {
+        volume: 0.4
+      });
     }
   }
 
@@ -1150,7 +1488,9 @@ class ModMenuState extends MusicBeatState
 
         if (touchHoldTimer >= touchReorderHoldTime)
         {
-          FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+          FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {
+            volume: 0.4
+          });
 
           touchReordering = true;
           touchReorderSlot = enabledModItems.modItems.indexOf(touchItem);
@@ -1174,7 +1514,9 @@ class ModMenuState extends MusicBeatState
     {
       if (!touchScrolling && !touchReordering && touchItem != null && !touchItem.locked && TouchUtil.justReleased && TouchUtil.overlapsComplex(touchItem))
       {
-        FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+        FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {
+          volume: 0.4
+        });
 
         if (touchList == disabledModItems)
         {
@@ -1191,7 +1533,7 @@ class ModMenuState extends MusicBeatState
       resetTouch();
     }
 
-    if (TouchUtil.overlapsComplex(hitboxOpenFolder) && selection != OpenModsFolder)
+    if (!onPsychPage && TouchUtil.overlapsComplex(hitboxOpenFolder) && selection != OpenModsFolder)
     {
       selection = OpenModsFolder;
     }
@@ -1199,14 +1541,32 @@ class ModMenuState extends MusicBeatState
     {
       selection = Done;
     }
+    else if (TouchUtil.overlapsComplex(onPsychPage ? buttonSwitchLua : buttonSwitchPsych) && selection != SwitchPage)
+    {
+      selection = SwitchPage;
+    }
     else if (TouchUtil.overlapsComplex(buttonBackToMenu) && selection != BackToMenu)
     {
       selection = BackToMenu;
     }
 
-    if (TouchUtil.pressAction(hitboxOpenFolder))
+    if (TouchUtil.pressAction(onPsychPage ? buttonSwitchLua : buttonSwitchPsych))
     {
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+      switchPage();
+      return;
+    }
+
+    if (errorPanel.visible && TouchUtil.pressAction(errorPanel.bar))
+    {
+      openWarnings();
+      return;
+    }
+
+    if (!onPsychPage && TouchUtil.pressAction(hitboxOpenFolder))
+    {
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {
+        volume: 0.4
+      });
 
       openFolderAnimator.playAnimation('accept');
       openFolderAnimator.onFinish = () ->
@@ -1218,7 +1578,9 @@ class ModMenuState extends MusicBeatState
 
     if (TouchUtil.pressAction(buttonDone))
     {
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {
+        volume: 0.4
+      });
 
       playElectrocutionSequence();
     }
@@ -1232,7 +1594,7 @@ class ModMenuState extends MusicBeatState
     {
       if (TouchUtil.justReleased && TouchUtil.overlapsComplex(buttonBackToMenu))
       {
-        uiState.transition(Exiting);
+        uiState.transition(UIState.Exiting);
 
         backPressStage = 2;
 
@@ -1250,7 +1612,9 @@ class ModMenuState extends MusicBeatState
 
   function handleSelection():Void
   {
-    FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+    FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {
+      volume: 0.4
+    });
 
     switch (selection)
     {
@@ -1258,6 +1622,8 @@ class ModMenuState extends MusicBeatState
         lastColumnLeft = true;
       case EnabledModList | Done:
         lastColumnLeft = false;
+      case SwitchPage:
+        lastColumnLeft = onPsychPage;
       default:
         // nothing.
     }
@@ -1278,6 +1644,8 @@ class ModMenuState extends MusicBeatState
 
     if (openFolderAnimator.curAnim == 'select' && selection != OpenModsFolder) openFolderAnimator.playAnimation('deselect');
     if (doneButtonAnimator.curAnim == 'select' && selection != Done) doneButtonAnimator.playAnimation('deselect');
+    if (switchPsychAnimator.curAnim == 'select' && selection != SwitchPage) switchPsychAnimator.playAnimation('deselect');
+    if (switchLuaAnimator.curAnim == 'select' && selection != SwitchPage) switchLuaAnimator.playAnimation('deselect');
 
     if (disabledModItems.modItems.length == 0 && selection == DisabledModList) selection = EnabledModList;
 
@@ -1287,6 +1655,8 @@ class ModMenuState extends MusicBeatState
         switch (oldSelection)
         {
           case OpenModsFolder | Done:
+            disabledModItems.selectLastItem(lastSelectDir);
+          case SwitchPage if (onPsychPage):
             disabledModItems.selectLastItem(lastSelectDir);
           case EnabledModList:
             var offset = (disabledModItems.length - 1) - (enabledModItems.length - 1);
@@ -1307,6 +1677,8 @@ class ModMenuState extends MusicBeatState
         {
           case OpenModsFolder | Done:
             enabledModItems.selectLastItem(lastSelectDir);
+          case SwitchPage if (onPsychPage):
+            enabledModItems.selectLastItem(lastSelectDir);
           case DisabledModList:
             var offset:Int = (enabledModItems.length - 1) - (disabledModItems.length - 1);
             if (enabledModItems.modItems.indexOf(enabledModItems.modItems[lastModIndex + offset]) == -1)
@@ -1324,6 +1696,8 @@ class ModMenuState extends MusicBeatState
         openFolderAnimator.playAnimation('select');
       case Done:
         doneButtonAnimator.playAnimation('select');
+      case SwitchPage:
+        (onPsychPage ? switchLuaAnimator : switchPsychAnimator).playAnimation('select');
       case BackToMenu:
         playBackButtonAnimation('hover');
     }
@@ -1379,6 +1753,14 @@ class ModMenuState extends MusicBeatState
     var synced = lists.syncWithDisk();
     var newDisabledItems:Array<ModMenuItem> = synced.newDisabled;
     var newEnabledItems:Array<ModMenuItem> = synced.newEnabled;
+
+    otherDisabledItems.title = 'DISABLED';
+    otherEnabledItems.title = 'ENABLED';
+    var otherSynced = otherLists.syncWithDisk();
+    for (item in otherSynced.newDisabled) item.localAlpha = 1;
+    for (item in otherSynced.newEnabled) item.localAlpha = 1;
+    otherDisabledItems.repositionItems();
+    otherEnabledItems.repositionItems();
 
     var usingTouch:Bool = false;
 
@@ -1461,7 +1843,9 @@ class ModMenuState extends MusicBeatState
 
   function applyModlist():Void
   {
-    lists.applyToPolymod();
+    var nativeLists:ModListManager = onPsychPage ? otherLists : lists;
+    var psychLists:ModListManager = onPsychPage ? lists : otherLists;
+    nativeLists.applyToPolymod(psychLists.getEnabledModIds());
 
     buttonDone.visible = false;
     buttonOpenFolder.visible = false;
@@ -1524,17 +1908,17 @@ class ModMenuState extends MusicBeatState
     switch (type)
     {
       case JSON:
-        results.appendUnique([funkin.assets.Paths.music('ui/mods/mod-menu-ambience').metadata()]);
+        results.push(Paths.music('ui/mods/mod-menu-ambience').metadata());
 
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/smoke-cloud').json());
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/back-arrow').json());
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/foreground-wires-bottom').json());
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/foreground-wires-top').json());
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/sparks').json());
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/characters/bf').json());
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/characters/gf').json());
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/characters/empty-chair').json());
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/characters/pinhead').json());
+        results.append(Paths.animateAtlas('ui/mods/smoke-cloud').json());
+        results.append(Paths.animateAtlas('ui/mods/back-arrow').json());
+        results.append(Paths.animateAtlas('ui/mods/foreground-wires-bottom').json());
+        results.append(Paths.animateAtlas('ui/mods/foreground-wires-top').json());
+        results.append(Paths.animateAtlas('ui/mods/sparks').json());
+        results.append(Paths.animateAtlas('ui/mods/characters/bf').json());
+        results.append(Paths.animateAtlas('ui/mods/characters/gf').json());
+        results.append(Paths.animateAtlas('ui/mods/characters/empty-chair').json());
+        results.append(Paths.animateAtlas('ui/mods/characters/pinhead').json());
 
         results.appendUnique(funkin.assets.Assets.listInPath('ui/mods/characters/', JSON));
 
@@ -1549,7 +1933,16 @@ class ModMenuState extends MusicBeatState
           funkin.assets.Paths.image('ui/mods/base-icon'),
           funkin.assets.Paths.image('ui/mods/fallback-icon'),
           funkin.assets.Paths.image('ui/mods/bgwires'),
-          funkin.assets.Paths.image('ui/mods/drop-hover')
+          funkin.assets.Paths.image('ui/mods/drop-hover'),
+          funkin.assets.Paths.image('ui/mods/SwitchPsychMods'),
+          funkin.assets.Paths.image('ui/mods/SwitchPsychMods-highlighted'),
+          funkin.assets.Paths.image('ui/mods/SwitchLuaSlice'),
+          funkin.assets.Paths.image('ui/mods/SwitchLuaSlice-highlighted'),
+          funkin.assets.Paths.image('ui/options/prompt/box'),
+          funkin.assets.Paths.image('ui/options/prompt/buttonBig'),
+          funkin.assets.Paths.image('ui/options/prompt/buttonSmall'),
+          funkin.assets.Paths.image('ui/options/prompt/icons/question'),
+          funkin.assets.Paths.image('ui/options/prompt/icons/warning')
         ]);
         results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/smoke-cloud').image());
         results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/back-arrow').image());
@@ -1562,21 +1955,20 @@ class ModMenuState extends MusicBeatState
         results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/characters/pinhead').image());
 
       case XML:
-        results.appendUnique([
-          funkin.assets.Paths.xml('ui/mods/smoke'),
-          funkin.assets.Paths.xml('ui/mods/carbattery'),
-          funkin.assets.Paths.xml('ui/mods/gfwire')
-        ]);
+        results.push(Paths.xml('ui/mods/smoke'));
+        results.push(Paths.xml('ui/mods/carbattery'));
+        results.push(Paths.xml('ui/mods/gfwire'));
 
+      case MUSIC:
+        results.push(Paths.music('ui/mods/mod-menu-ambience').audio());
       case SOUND:
-        results.appendUnique([funkin.assets.Paths.music('ui/mods/mod-menu-ambience').audio()]);
-        results.appendUnique(funkin.assets.Assets.listInPath('ui/mods/sounds/', SOUND));
+        results.append(funkin.assets.Assets.listInPath('ui/mods/sounds/', SOUND));
 
       case FONT:
-        results.appendUnique([funkin.assets.Paths.file('ui/fonts/FunkinLingLong', 'otf')]);
+        results.push(Paths.file('ui/fonts/FunkinLingLong', 'otf'));
 
       case SHADER:
-        results.appendUnique([funkin.assets.Paths.frag('ui/shaders/replace-color')]);
+        results.push(Paths.frag('ui/shaders/replace-color'));
 
       default:
     }
@@ -1588,14 +1980,14 @@ class ModMenuState extends MusicBeatState
    */
   function backToMainMenu():Void
   {
-    uiState.transition(Exiting);
+    uiState.transition(UIState.Exiting);
     FlxG.keys.enabled = false;
     Cursor.hide();
     Transition.switchState(() -> new MainMenuState(), {
       assetQuery: MainMenuState.queryAssets,
-      transition: None
+      transition: BlackScreen(Fade(North), Fade(South))
     });
-    FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu').toString());
+    FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/cancel-menu'));
   }
 }
 
@@ -1609,4 +2001,5 @@ enum ModMenuSelection
   BackToMenu;
   OpenModsFolder;
   Done;
+  SwitchPage;
 }

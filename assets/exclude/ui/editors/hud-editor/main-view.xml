@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vbox width="100%" height="100%">
+	<menubar id="menubar" width="100%">
+		<menu text="File" id="menuFile">
+			<menu-item id="menuSaveMod" text="Save Into Mod" shortcutText="Ctrl+S" />
+			<menu-item id="menuSave" text="Save As..." />
+			<menu-item id="menuReload" text="Reload From Game" />
+			<menu-separator />
+			<menu-item id="menuExit" text="Exit" />
+		</menu>
+		<menu text="Edit" id="menuEdit">
+			<menu-item id="menuReset" text="Reset To Normal HUD" />
+			<menu-item id="menuCopyLayout" text="Copy This Layout To The Other Scroll" />
+		</menu>
+	</menubar>
+	<hbox width="100%" height="100%">
+		<frame text="HUD" width="250" height="100%">
+			<scrollview width="100%" height="100%" contentWidth="100%">
+				<vbox width="100%" style="spacing:6px;">
+					<label text="Note Style" />
+					<dropdown id="stylePicker" width="100%" searchable="true" />
+					<label text="Save Into Mod" />
+					<dropdown id="modPicker" width="100%" />
+					<label text="Layout" />
+					<checkbox id="previewDownscroll" text="Edit Downscroll Layout" />
+					<label text="Preview Icons" width="100%" />
+					<dropdown id="playerCharPicker" width="100%" searchable="true" />
+					<dropdown id="opponentCharPicker" width="100%" searchable="true" />
+					<label text="Health Bar" />
+					<checkbox id="matchIcons" text="Colours From Icons" />
+					<label text="Icons" />
+					<checkbox id="iconsVisible" text="Show Icons" selected="true" />
+					<checkbox id="iconsBop" text="Icons Bounce" selected="true" />
+					<label text="Arrows" />
+					<checkbox id="hideOpponent" text="Hide Opponent Arrows" />
+					<label text="Score" />
+					<checkbox id="showScore" text="Show Score" selected="true" />
+					<label text="Popups" />
+					<checkbox id="showRating" text="Show Rating" selected="true" />
+					<checkbox id="showCombo" text="Show Combo Numbers" selected="true" />
+					<label text="Drag a part of the preview to move it. Upscroll and downscroll each have their own layout." width="100%" wordWrap="true" />
+				</vbox>
+			</scrollview>
+		</frame>
+		<box id="previewArea" width="100%" height="100%" />
+		<frame text="Settings" width="290" height="100%">
+			<scrollview width="100%" height="100%" contentWidth="100%">
+				<grid columns="2" width="100%">
+					<label text="Bar X" verticalAlign="center" />
+					<number-stepper id="barX" width="100%" pos="0" min="-2000" max="2000" step="1" precision="0" />
+					<label text="Bar Y" verticalAlign="center" />
+					<number-stepper id="barY" width="100%" pos="0" min="-2000" max="2000" step="1" precision="0" />
+					<label text="Bar From Edge" verticalAlign="center" />
+					<number-stepper id="barDistance" width="100%" pos="72" min="0" max="720" step="1" precision="0" />
+					<label text="Bar Size" verticalAlign="center" />
+					<number-stepper id="barScale" width="100%" pos="1" min="0.1" max="5" step="0.05" precision="2" />
+					<label text="Bar Inset" verticalAlign="center" />
+					<number-stepper id="barInset" width="100%" pos="4" min="0" max="50" step="1" precision="0" />
+					<label text="Opponent Colour" verticalAlign="center" />
+					<color-picker-popup id="oppColor" width="100%" />
+					<label text="Player Colour" verticalAlign="center" />
+					<color-picker-popup id="playerColor" width="100%" />
+					<label text="Score X" verticalAlign="center" />
+					<number-stepper id="scoreX" width="100%" pos="-190" min="-2000" max="2000" step="1" precision="0" />
+					<label text="Score Y" verticalAlign="center" />
+					<number-stepper id="scoreY" width="100%" pos="30" min="-2000" max="2000" step="1" precision="0" />
+					<label text="Score Text" verticalAlign="center" />
+					<textfield id="scoreFormat" width="100%" text="Score: {score}" />
+					<label text="Score Size" verticalAlign="center" />
+					<number-stepper id="scoreSize" width="100%" pos="1" min="0.1" max="5" step="0.05" precision="2" />
+					<label text="Score Colour" verticalAlign="center" />
+					<color-picker-popup id="scoreColor" width="100%" />
+					<label text="Score Font" verticalAlign="center" />
+					<textfield id="scoreFont" width="100%" text="ui/fonts/vcr-bmp" />
+					<label text="Rating X" verticalAlign="center" />
+					<number-stepper id="popupX" width="100%" pos="0" min="-2000" max="2000" step="1" precision="0" />
+					<label text="Rating Y" verticalAlign="center" />
+					<number-stepper id="popupY" width="100%" pos="0" min="-2000" max="2000" step="1" precision="0" />
+					<label text="Combo X" verticalAlign="center" />
+					<number-stepper id="comboX" width="100%" pos="0" min="-2000" max="2000" step="1" precision="0" />
+					<label text="Combo Y" verticalAlign="center" />
+					<number-stepper id="comboY" width="100%" pos="0" min="-2000" max="2000" step="1" precision="0" />
+					<label text="Rating Size" verticalAlign="center" />
+					<number-stepper id="ratingSize" width="100%" pos="1" min="0.1" max="5" step="0.05" precision="2" />
+					<label text="Combo Size" verticalAlign="center" />
+					<number-stepper id="comboSize" width="100%" pos="1" min="0.1" max="5" step="0.05" precision="2" />
+					<label text="Popup Time" verticalAlign="center" />
+					<number-stepper id="stayTime" width="100%" pos="1" min="0.1" max="10" step="0.1" precision="1" />
+				</grid>
+			</scrollview>
+		</frame>
+	</hbox>
+	<box id="bottomBar" width="100%" height="40" styleName="bottomBar" verticalAlign="bottom">
+		<style>
+			.bottomBar {
+				background-color: $solid-background-color;
+				padding: 8px;
+			}
+		</style>
+		<label id="status" text="" verticalAlign="center" />
+	</box>
+</vbox>

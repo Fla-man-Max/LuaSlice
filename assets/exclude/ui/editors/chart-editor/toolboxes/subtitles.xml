@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<collapsible-dialog id="toolboxSubtitles" title="Subtitles" width="340" height="340">
+  <vbox width="100%" height="100%">
+    <dropdown id="inputSubtitle" width="100%" dropdownSize="10" dropdownWidth="300" tooltip="The currently selected subtitle." />
+    <frame text="Subtitle" width="100%" id="subtitleData">
+      <textfield id="inputSubtitleText" width="100%" />
+      <grid columns="2">
+        <label text="Start (ms):" verticalAlign="center" />
+        <number-stepper id="inputStartTimeStamp" pos="0" min="0" step="50" precision="0" horizontalAlign="right" width="160" tooltip="When the subtitle appears." />
+        <label text="End (ms):" verticalAlign="center" />
+        <number-stepper id="inputEndTimeStamp" pos="3000" min="0" step="50" precision="0" horizontalAlign="right" width="160" tooltip="When the subtitle disappears." />
+      </grid>
+    </frame>
+    <button allowFocus="false" id="createSubtitle" text="Add Subtitle At Playhead" width="100%" tooltip="Add a new subtitle that starts at the playhead." />
+    <button allowFocus="false" id="removeSubtitle" text="Remove Subtitle" width="100%" tooltip="Remove the selected subtitle." />
+  </vbox>
+</collapsible-dialog>

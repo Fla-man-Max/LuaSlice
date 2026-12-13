@@ -1,4 +1,5 @@
 import flixel.FlxSprite;
+import flixel.addons.display.FlxRuntimeShader;
 import flixel.math.FlxMath;
 import flixel.math.FlxPoint;
 import flixel.tweens.FlxEase;
@@ -39,6 +40,39 @@ class PhillyStreetsStage extends Stage
   var car2Interruptable:Bool = true;
   var carsEnabled:Bool = true;
   var scrollingSky:FunkinTiledSprite;
+  var puddles:Array<Dynamic> = [];
+  var stageProps:Array<FlxSprite> = [];
+  var reflectionCam:Dynamic = null;
+  var reflectionTime:Float = 0;
+  var puddleShaderCode:String = "
+    #pragma header
+    uniform sampler2D uReflection;
+    uniform vec4 uPuddle;
+    uniform vec4 uView;
+    uniform float uFeetY;
+    uniform float uTime;
+
+    void main()
+    {
+      vec2 uv = openfl_TextureCoordv;
+      vec4 mask = flixel_texture2D(bitmap, uv);
+      if (mask.a <= 0.0)
+      {
+        gl_FragColor = vec4(0.0);
+        return;
+      }
+      vec2 world = uPuddle.xy + uv * uPuddle.zw;
+      world.x += sin(world.y * 0.09 + uTime * 2.5) * 2.0;
+      vec2 source = vec2(world.x, uFeetY - (world.y - uPuddle.y) / 0.8);
+      vec2 sourceUV = (source - uView.xy) / uView.zw;
+      vec4 reflection = vec4(0.0);
+      if (sourceUV.x >= 0.0 && sourceUV.x <= 1.0 && sourceUV.y >= 0.0 && sourceUV.y <= 1.0) reflection = texture2D(uReflection, sourceUV);
+      vec3 water = vec3(0.2, 0.22, 0.26);
+      float strength = 0.9;
+      vec3 color = water * (1.0 - reflection.a * strength) + reflection.rgb * strength;
+      gl_FragColor = vec4(color * mask.a, mask.a);
+    }
+  ";
 
   public function new()
   {
@@ -126,6 +160,9 @@ class PhillyStreetsStage extends Stage
 
   override function onCreate(event:ScriptEvent):Void
   {
+    puddles = [];
+    stageProps = [];
+    reflectionCam = null;
     super.onCreate(event);
     rainShader ??= new RuntimeRainShader();
 
@@ -434,6 +471,8 @@ class PhillyStreetsStage extends Stage
 
     if (scrollingSky != null) scrollingSky.scrollX -= FlxG.elapsed * 22;
 
+    updatePuddles(event.elapsed);
+
     // if (rainSndAmbience != null) {
     // 	rainSndAmbience.volume = Math.min(0.3, remappedIntensityValue * 2);
     // }
@@ -560,9 +599,55 @@ class PhillyStreetsStage extends Stage
     FlxG.camera.filters = [rainShaderFilter];
   }
 
+  function updatePuddles(elapsed:Float):Void
+  {
+    if (puddles.length == 0 || PlayState.instance == null) return;
+    var cam = PlayState.instance.camGame;
+    if (cam == null) return;
+
+    if (reflectionCam != cam)
+    {
+      reflectionCam = cam;
+      cam.renderBuffer = true;
+      cam.bufferRenderer.zoom = 0;
+      cam.bufferRenderer.delay = 1 / 30;
+      for (prop in stageProps) cam.bufferRenderer.blacklistSprite(prop);
+      if (scrollingSky != null) cam.bufferRenderer.blacklistSprite(scrollingSky);
+    }
+
+    var seen:Bool = false;
+    for (puddle in puddles)
+    {
+      if (puddle.sprite.visible && puddle.sprite.isOnScreen(cam)) seen = true;
+    }
+    cam.bufferRenderer.active = seen;
+    if (!seen) return;
+
+    reflectionTime += elapsed;
+    for (puddle in puddles)
+    {
+      var sprite:FlxSprite = puddle.sprite;
+      var shader:FlxRuntimeShader = puddle.shader;
+      var character = puddle.player ? getBoyfriend() : getDad();
+      var lineY:Float = character != null ? character.feetPosition.y : sprite.y;
+      shader.setBitmapData("uReflection", cam.texture);
+      shader.setFloatArray("uPuddle", [sprite.x, sprite.y, sprite.width, sprite.height]);
+      shader.setFloatArray("uView", [cam.viewLeft, cam.viewTop, cam.viewWidth, cam.viewHeight]);
+      shader.setFloat("uFeetY", lineY);
+      shader.setFloat("uTime", reflectionTime);
+    }
+  }
+
   override function addProp(prop:StageProp, ?name:String = null)
   {
     super.addProp(prop, name);
+    stageProps.push(prop);
+    if (name == "Puddle Opponent" || name == "Puddle Player")
+    {
+      var shader:FlxRuntimeShader = new FlxRuntimeShader(puddleShaderCode);
+      prop.shader = shader;
+      puddles.push({sprite: prop, shader: shader, player: name == "Puddle Player"});
+    }
     if (name != null && StringTools.endsWith(name, "_lightmap"))
     {
       prop.blend = 0; // 0 means ADD (see openfl.display.BlendMode)

@@ -1,0 +1,34 @@
+{
+  "version": "1.0.0",
+  "events": [
+    { "beat": -4, "mod": "stealth", "value": 1 },
+    { "beat": -4, "duration": 3, "mod": "stealth", "value": 0, "ease": "quadOut" },
+
+    { "beat": 4, "duration": 2, "mod": "drunk", "value": 0.8, "ease": "sineInOut" },
+    { "beat": 12, "duration": 2, "mod": "drunk", "value": 0 },
+
+    { "beat": 12, "duration": 2, "mod": "tipsy", "value": 1, "ease": "sineInOut" },
+    { "beat": 20, "duration": 2, "mod": "tipsy", "value": 0 },
+
+    { "beat": 20, "mod": "beat", "value": 2 },
+    { "beat": 28, "mod": "beat", "value": 0 },
+
+    { "beat": 28, "duration": 2, "mod": "flip", "value": 1, "ease": "backInOut", "strumline": "player" },
+    { "beat": 32, "duration": 2, "mod": "flip", "value": 0, "ease": "backInOut", "strumline": "player" },
+    { "beat": 32, "duration": 2, "mod": "invert", "value": 1, "ease": "quadInOut", "strumline": "player" },
+    { "beat": 36, "duration": 2, "mod": "invert", "value": 0, "ease": "quadInOut", "strumline": "player" },
+
+    { "beat": 36, "mod": "angle", "value": 360, "duration": 2, "ease": "cubeOut" },
+    { "beat": 38, "mod": "angle", "value": 0 },
+
+    { "beat": 40, "duration": 2, "mod": "z", "value": 250, "ease": "quadOut", "strumline": "player", "lane": 0 },
+    { "beat": 40, "duration": 2, "mod": "z", "value": -250, "ease": "quadOut", "strumline": "player", "lane": 3 },
+    { "beat": 44, "duration": 2, "mod": "z", "value": 0, "ease": "quadInOut" },
+
+    { "beat": 46, "mod": "scale", "value": 0.4 },
+    { "beat": 46, "duration": 1, "mod": "scale", "value": 0, "ease": "quadOut" },
+
+    { "beat": 48, "duration": 4, "mod": "reverse", "value": 1, "ease": "cubeInOut" },
+    { "beat": 60, "duration": 4, "mod": "reverse", "value": 0, "ease": "cubeInOut" }
+  ]
+}

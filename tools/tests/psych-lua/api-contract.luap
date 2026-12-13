@@ -1,0 +1,50 @@
+local elapsedTotal = 0
+local ready = false
+
+function onCreatePost()
+    assert(runHaxeCode('return FlxColor.RED;') == getColorFromHex('FF0000'), 'Psych HScript FlxColor is missing')
+    assert(runHaxeCode('return FlxColor.fromRGB(12, 34, 56);') == getColorFromHex('0C2238'), 'FlxColor conversion is incorrect')
+    runHaxeCode("createGlobalCallback('lateGlobalContract', function(value) return value + 1);")
+    assert(addLuaScript('extra/late-contract'), 'Could not load a later script')
+    assert(getVar('lateContractCount') == 1, 'Later script did not receive the global callback')
+    assert(addLuaScript('extra/late-contract', true), 'Explicit duplicate-script loading was rejected')
+    assert(getVar('lateContractCount') == 2, 'Duplicate-script loading did not create another instance')
+    assert(not isLuaFunctionSupported('setTimeBarColors'), 'An unavailable time bar is reported as implemented')
+    assert(addHScript('extra/note-contract'), 'Could not load the note callback contract')
+    setOnHScript('contractSetting', 13, false)
+    assert(callOnHScript('readContractSetting') == 13, 'setOnHScript signature is incompatible')
+    assert(callOnScripts('stopContract', {}, false, false) == Function_Stop, 'Lua cancellation was overwritten by HScript')
+    assert(not getVar('stopContractHScriptRan'), 'HScript ran after Lua cancelled dispatch')
+    runHaxeCode('game.applyScore(1, "", 0, false);')
+    assert(getVar('scoreContract'), 'Native scoring did not dispatch onUpdateScore')
+    setHealthBarColors('123456', '654321')
+    assert(getPixelColor('healthBar', 0, 0) == getColorFromHex('123456'), 'Health bar colors did not reach the actual graphic')
+    ready = true
+end
+
+function stopContract()
+    return Function_Stop
+end
+
+function onUpdateScore(miss)
+    assert(type(miss) == 'boolean', 'Score hook lost its miss argument')
+    setVar('scoreContract', true)
+end
+
+function onUpdate(elapsed)
+    if not ready then return end
+    elapsedTotal = elapsedTotal + elapsed
+    if elapsedTotal > 0.25 and getVar('hscriptSpawnContract') and getVar('hscriptPreHitContract') and getVar('hscriptHitContract') then
+        ready = false
+        debugPrint('PSYCH_API_CONTRACT_OK')
+    end
+end
+
+function onSpawnNote(id, direction, kind, sustain, strumTime)
+    assert(type(id) == 'number' and type(direction) == 'number' and type(strumTime) == 'number', 'Lua spawn callback lost its scalar arguments')
+end
+
+function opponentNoteHit(id, direction, kind, sustain)
+    assert(getPropertyFromGroup('notes', id, 'noteData') == direction, 'Hit callback cannot address its own note')
+    assert(getPropertyFromGroup('notes', id, 'isSustainNote') == sustain, 'Hit callback resolved a different note')
+end

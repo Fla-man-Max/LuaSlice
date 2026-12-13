@@ -123,6 +123,7 @@ class LetterSort extends FlxSpriteGroup
   {
     super.update(elapsed);
     if (!instance.uiStateMachine.canInteract()) return;
+    if (instance.searchBar != null && instance.searchBar.typing) return;
 
     #if FEATURE_TOUCH_CONTROLS
     @:privateAccess
@@ -185,7 +186,9 @@ class LetterSort extends FlxSpriteGroup
     {
       arrowToMove.offset.x = 0;
     });
-    if (playSound && diff != 0) FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu').toFlxSoundAsset(), 0.4);
+    if (playSound && diff != 0) FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {
+      volume: 0.4
+    });
   }
 
   /**

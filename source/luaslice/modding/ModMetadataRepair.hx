@@ -34,6 +34,9 @@ class ModMetadataRepair
       if (!fileSystem.exists(modPath) || !fileSystem.isDirectory(modPath)) continue;
       var metadataPath = Path.join([modPath, polymod.PolymodConfig.modMetadataFile]);
       if (dir.toLowerCase() == 'scripts' && !fileSystem.exists(metadataPath)) continue;
+      #if sys
+      if (!fileSystem.exists(metadataPath) && luaslice.psych.PsychDetector.skipsRepair(root, dir)) continue;
+      #end
       installed.push(dir);
       present.set(modPath, true);
 

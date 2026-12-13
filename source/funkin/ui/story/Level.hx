@@ -190,7 +190,14 @@ class Level implements IRegistryEntry<LevelData>
    */
   public function isUnlocked():Bool
   {
-    return true;
+    var requirement:Null<String> = _data?.unlockedAfter;
+    if (requirement == null || requirement == '') return true;
+    for (difficulty in Constants.DEFAULT_DIFFICULTY_LIST)
+    {
+      var score = funkin.save.Save.instance.getLevelScore(requirement, difficulty);
+      if (score != null && score.score > 0) return true;
+    }
+    return false;
   }
 
   /**
@@ -202,6 +209,11 @@ class Level implements IRegistryEntry<LevelData>
   public function isVisible():Bool
   {
     return _data?.visible ?? true;
+  }
+
+  public function isInFreeplay():Bool
+  {
+    return _data?.freeplay ?? true;
   }
 
   /**

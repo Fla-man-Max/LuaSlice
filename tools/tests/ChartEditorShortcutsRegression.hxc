@@ -1,0 +1,92 @@
+import flixel.FlxG;
+import funkin.modding.module.Module;
+import funkin.ui.debug.charting.ChartEditorState;
+import haxe.ui.components.Button;
+import haxe.ui.components.NumberStepper;
+import funkin.data.song.SongData.SongTimeChange;
+import haxe.ui.core.Screen;
+import haxe.ui.events.MouseEvent;
+
+class ChartEditorShortcutsRegression extends Module
+{
+  var phase = 0;
+  var elapsed = 0.0;
+  var toolbox = null;
+  var eventCount = 0;
+
+  public function new() { super('chart-shortcuts-regression', 500); }
+
+  function tap(id)
+  {
+    var button = toolbox.findComponent(id, Button);
+    if (button == null) throw 'Missing shortcut button: ' + id;
+    button.dispatch(new MouseEvent(MouseEvent.CLICK));
+  }
+
+  override function onUpdate(event)
+  {
+    elapsed += event.elapsed;
+    if (phase == 0 && elapsed > 2)
+    {
+      phase = 1;
+      elapsed = 0;
+      FlxG.autoPause = false;
+      FlxG.switchState(() -> new ChartEditorState({loadFromTemplate: 'tutorial'}));
+    }
+    else if (phase == 1 && elapsed > 2 && Std.isOfType(FlxG.state, ChartEditorState))
+    {
+      phase = 2;
+      var type = Type.resolveClass('funkin.ui.debug.charting.toolboxes.ChartEditorShortcutsToolbox');
+      if (type == null) throw 'Shortcuts window has not been implemented';
+      toolbox = Reflect.callMethod(type, Reflect.field(type, 'open'), [FlxG.state]);
+      eventCount = FlxG.state.currentSongChartEventData.length;
+      elapsed = 0;
+    }
+    else if (phase == 2 && elapsed > 0.4)
+    {
+      phase = 3;
+      var roots = Screen.instance.rootComponents.length;
+      var left = toolbox.left;
+      tap('shortcut-focus');
+      if (Screen.instance.rootComponents.length != roots || toolbox.left != left) throw 'Focus opened another window or moved the existing one';
+      tap('shortcut-focus-player');
+      if (FlxG.state.currentSongChartEventData.length != eventCount + 1) throw 'Focus event was not inserted';
+      var focus = FlxG.state.currentEventSelection[0];
+      if (focus.eventKind != 'FocusCamera' || focus.getInt('char') != 0 || focus.getString('ease') != 'CLASSIC')
+        throw 'Focus shortcut did not use the standard event format';
+      tap('shortcut-undo');
+      if (FlxG.state.currentSongChartEventData.length != eventCount) throw 'Focus shortcut bypassed undo history';
+      tap('shortcut-grid');
+      tap('shortcut-grid-classic');
+      if (FlxG.state.gridAppearance != 'classic') throw 'Classic grid shortcut did not update the real preference';
+      tap('shortcut-grid');
+      tap('shortcut-grid-preview4');
+      if (FlxG.state.gridAppearance != 'preview4') throw 'Preview 4 grid shortcut did not update the real preference';
+      var editor = FlxG.state;
+      var previousDifficulty = editor.selectedDifficulty;
+      tap('shortcut-delete-all');
+      editor.selectedDifficulty = previousDifficulty == 'hard' ? 'normal' : 'hard';
+      var otherCount = editor.currentSongChartNoteData.length;
+      tap('shortcut-confirm');
+      if (editor.currentSongChartNoteData.length != otherCount)
+        throw 'A stale confirmation deleted notes in a different difficulty';
+      editor.selectedDifficulty = previousDifficulty;
+      editor.currentSongMetadata.timeChanges = [new SongTimeChange(0, 120), new SongTimeChange(500, 140, 3, 4)];
+      editor.scrollPositionInMs = 1000;
+      editor.playheadPositionInMs = 0;
+      tap('shortcut-settings');
+      var variation = editor.currentSongMetadata.clone('shortcut-regression');
+      variation.timeChanges = [new SongTimeChange(0, 180, 7, 8)];
+      editor.songMetadata.set('shortcut-regression', variation);
+      editor.selectedVariation = 'shortcut-regression';
+      var steppers = toolbox.findComponents(null, NumberStepper, 30);
+      steppers[1].pos = 190;
+      tap('shortcut-apply-bpm');
+      var changed = editor.currentSongMetadata.timeChanges;
+      if (changed.length != 1 || changed[0].bpm != 190 || changed[0].timeStamp != 0
+          || changed[0].timeSignatureNum != 7 || changed[0].timeSignatureDen != 8)
+        throw 'BPM shortcut used the previous variation time change';
+      trace('CHART_EDITOR_SHORTCUTS_OK');
+    }
+  }
+}

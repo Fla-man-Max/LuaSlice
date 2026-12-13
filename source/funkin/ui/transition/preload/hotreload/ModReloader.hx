@@ -4,6 +4,7 @@ import funkin.assets.Assets;
 import funkin.assets.FunkinAssetCache;
 import funkin.assets.Paths.AssetPath;
 import funkin.data.BaseRegistry.LoadEntriesResult;
+import funkin.data.quickpanel.PanelRegistry;
 import funkin.data.character.CharacterRegistry;
 import funkin.data.dialogue.ConversationRegistry;
 import funkin.data.dialogue.DialogueBoxRegistry;
@@ -17,6 +18,7 @@ import funkin.data.song.SongRegistry;
 import funkin.data.stage.StageRegistry;
 import funkin.data.stickers.StickerRegistry;
 import funkin.data.story.level.LevelRegistry;
+import funkin.graphics.shaders.ShaderPrecompiler;
 import funkin.modding.module.ModuleHandler;
 import funkin.play.notes.notekind.NoteKindManager;
 import funkin.util.tasks.TaskHandler;
@@ -38,6 +40,8 @@ class ModReloader
    * Whether a reload is currently running.
    */
   public static var isReloading(default, null):Bool = false;
+
+  static var ermCacheAssets:Bool = true;
 
   public static function cachePersistentAssets(?onProgress:Int->Int->Void, ?onComplete:Void->Void):Void
   {
@@ -61,7 +65,14 @@ class ModReloader
    * @param onProgress Called with how far along the reload is, in the same units `HotReloadState` shows on its progress bar.
    * @param onComplete Called once everything has finished.
    */
-  public static function reload(?onProgress:Int->Int->Void, ?onComplete:Void->Void):Void
+  public static var mode:String = 'all';
+
+  static function dataOnly():Bool
+  {
+    return mode == 'songs' || mode == 'characters' || mode == 'stages' || mode == 'notestyles';
+  }
+
+  public static function reload(?onProgress:Int->Int->Void, ?onComplete:Void->Void, initializeModules:Bool = true, ?modDirs:Array<String>, cacheAssets:Bool = true):Void
   {
     if (isReloading)
     {
@@ -70,6 +81,7 @@ class ModReloader
     }
 
     isReloading = true;
+    ermCacheAssets = cacheAssets;
 
     var progress = (loaded:Int, total:Int) ->
     {
@@ -79,75 +91,88 @@ class ModReloader
     var finish = () ->
     {
       isReloading = false;
+      mode = 'all';
       if (onComplete != null) onComplete();
     };
 
-    queueLoadEnabledMods(progress, finish);
+    if (dataOnly())
+    {
+      progress(3, 10);
+      queueLoadRegistryData(progress, finish, false);
+      return;
+    }
+    queueLoadEnabledMods(progress, finish, initializeModules, modDirs == null ? null : modDirs.copy());
   }
 
   /**
    * Step 1. Forcibly clear the script and module cache so they can be reloaded once mods are loaded.
    * Then, initialize mods.
    */
-  static function queueLoadEnabledMods(progress:Int->Int->Void, finish:Void->Void):Void
+  static function queueLoadEnabledMods(progress:Int->Int->Void, finish:Void->Void, initializeModules:Bool, ?modDirs:Array<String>):Void
   {
     beginStep('load enabled mods');
+
+    // Unload mods on the main thread, before reloading mods asynchronously.
+    ModuleHandler.clearModuleCache();
+    Polymod.clearScripts();
 
     TaskHandler.performSimpleTask(() ->
     {
       ModuleHandler.clearModuleCache();
       Polymod.clearScripts();
 
-      funkin.modding.PolymodHandler.loadEnabledMods();
+      if (mode == 'nomods') funkin.modding.PolymodHandler.loadNoMods();
+      else if (modDirs == null) funkin.modding.PolymodHandler.loadEnabledMods();
+      else funkin.modding.PolymodHandler.loadModsByDir(modDirs);
 
       // This task needs to be done immediately after changing the modlist.
       FunkinAssetCache.instance.cacheAssetLists(true);
 
       return true;
-    }).onComplete((_) -> afterLoadEnabledMods(progress, finish)).onError((error) ->
+    }).onComplete((_) -> afterLoadEnabledMods(progress, finish, initializeModules)).onError((error) ->
       {
         reportStepFailed('load enabled mods', error);
-        afterLoadEnabledMods(progress, finish);
+        afterLoadEnabledMods(progress, finish, initializeModules);
       });
   }
 
-  static function afterLoadEnabledMods(progress:Int->Int->Void, finish:Void->Void):Void
+  static function afterLoadEnabledMods(progress:Int->Int->Void, finish:Void->Void, initializeModules:Bool):Void
   {
     progress(2, 10);
 
-    queueLoadScripts(progress, finish);
+    queueLoadScripts(progress, finish, initializeModules);
   }
 
   /**
    * Step 2. Asynchronously load scripts from base game and all enabled mods.
    */
-  static function queueLoadScripts(progress:Int->Int->Void, finish:Void->Void):Void
+  static function queueLoadScripts(progress:Int->Int->Void, finish:Void->Void, initializeModules:Bool):Void
   {
     beginStep('load scripts');
 
     var scriptFuture = funkin.modding.PolymodHandler.loadScripts(true);
 
-    scriptFuture.onComplete((_result) -> afterLoadScripts(progress, finish)).onError((error) ->
+    scriptFuture.onComplete((_result) -> afterLoadScripts(progress, finish, initializeModules)).onError((error) ->
     {
       reportStepFailed('load scripts', error);
-      afterLoadScripts(progress, finish);
+      afterLoadScripts(progress, finish, initializeModules);
     });
   }
 
-  static function afterLoadScripts(progress:Int->Int->Void, finish:Void->Void):Void
+  static function afterLoadScripts(progress:Int->Int->Void, finish:Void->Void, initializeModules:Bool):Void
   {
     trace('Script loading complete');
 
     progress(3, 10);
 
     // Load registry data asynchronously.
-    queueLoadRegistryData(progress, finish);
+    queueLoadRegistryData(progress, finish, initializeModules);
   }
 
   /**
    * Step 3. Asynchronously load registry data from base game and all enabled mods.
    */
-  static function queueLoadRegistryData(progress:Int->Int->Void, finish:Void->Void):Void
+  static function queueLoadRegistryData(progress:Int->Int->Void, finish:Void->Void, initializeModules:Bool):Void
   {
     beginStep('load registry data');
 
@@ -158,21 +183,37 @@ class ModReloader
     // Song retrospeeds.
     // what..
 
-    futures.push(SongRegistry.instance.loadEntriesAsync());
-    futures.push(LevelRegistry.instance.loadEntriesAsync());
-    futures.push(NoteStyleRegistry.instance.loadEntriesAsync());
-    futures.push(PlayerRegistry.instance.loadEntriesAsync());
-    futures.push(ConversationRegistry.instance.loadEntriesAsync());
-    futures.push(DialogueBoxRegistry.instance.loadEntriesAsync());
-    futures.push(SpeakerRegistry.instance.loadEntriesAsync());
-    futures.push(AlbumRegistry.instance.loadEntriesAsync());
-    futures.push(StageRegistry.instance.loadEntriesAsync());
-    futures.push(StickerRegistry.instance.loadEntriesAsync());
-    futures.push(FreeplayStyleRegistry.instance.loadEntriesAsync());
-    futures.push(SongEventRegistry.loadEventCacheAsync());
-    futures.push(NoteKindManager.loadNoteKindsAsync());
-    futures.push(CharacterRegistry.instance.loadEntriesAsync());
-    futures.push(ModuleHandler.loadModuleCacheAsync());
+    switch (mode)
+    {
+      case 'songs':
+        futures.push(SongRegistry.instance.loadEntriesAsync());
+        futures.push(LevelRegistry.instance.loadEntriesAsync());
+        futures.push(SongEventRegistry.loadEventCacheAsync());
+      case 'characters':
+        futures.push(CharacterRegistry.instance.loadEntriesAsync());
+        futures.push(PlayerRegistry.instance.loadEntriesAsync());
+      case 'stages':
+        futures.push(StageRegistry.instance.loadEntriesAsync());
+      case 'notestyles':
+        futures.push(NoteStyleRegistry.instance.loadEntriesAsync());
+      default:
+        futures.push(SongRegistry.instance.loadEntriesAsync());
+        futures.push(LevelRegistry.instance.loadEntriesAsync());
+        futures.push(NoteStyleRegistry.instance.loadEntriesAsync());
+        futures.push(PlayerRegistry.instance.loadEntriesAsync());
+        futures.push(PanelRegistry.instance.loadEntriesAsync());
+        futures.push(ConversationRegistry.instance.loadEntriesAsync());
+        futures.push(DialogueBoxRegistry.instance.loadEntriesAsync());
+        futures.push(SpeakerRegistry.instance.loadEntriesAsync());
+        futures.push(AlbumRegistry.instance.loadEntriesAsync());
+        futures.push(StageRegistry.instance.loadEntriesAsync());
+        futures.push(StickerRegistry.instance.loadEntriesAsync());
+        futures.push(FreeplayStyleRegistry.instance.loadEntriesAsync());
+        futures.push(SongEventRegistry.loadEventCacheAsync());
+        futures.push(NoteKindManager.loadNoteKindsAsync());
+        futures.push(CharacterRegistry.instance.loadEntriesAsync());
+        futures.push(ModuleHandler.loadModuleCacheAsync());
+    }
 
     var registryFuture = lime.app.Promises.allSettled(futures);
 
@@ -182,23 +223,30 @@ class ModReloader
       progress(3 + Std.int(5 * loaded / total), 10);
     });
 
-    registryFuture.onComplete((_) -> afterLoadRegistryData(progress, finish)).onError((error) ->
+    registryFuture.onComplete((_) -> afterLoadRegistryData(progress, finish, initializeModules)).onError((error) ->
     {
       reportStepFailed('load registry data', error);
-      afterLoadRegistryData(progress, finish);
+      afterLoadRegistryData(progress, finish, initializeModules);
     });
   }
 
-  static function afterLoadRegistryData(progress:Int->Int->Void, finish:Void->Void):Void
+  static function afterLoadRegistryData(progress:Int->Int->Void, finish:Void->Void, initializeModules:Bool):Void
   {
     // Call create() on each module when the future is complte.
     try
     {
-      ModuleHandler.callOnCreate();
+      if (initializeModules) ModuleHandler.callOnCreate();
     }
     catch (error:Dynamic)
     {
       reportStepFailed('module create', error);
+    }
+
+    if (!ermCacheAssets)
+    {
+      progress(10, 10);
+      finish();
+      return;
     }
 
     cachePersistentAssets(progress, finish);
@@ -271,6 +319,30 @@ class ModReloader
   }
 
   static function afterCachePersistentAssets(progress:Int->Int->Void, finish:Void->Void):Void
+  {
+    progress(9, 10);
+
+    queueCompileShaders(progress, finish);
+  }
+
+  /**
+   * Step 5. Pre-compile new shaders
+   */
+  static function queueCompileShaders(progress:Int->Int->Void, finish:Void->Void):Void
+  {
+    beginStep('compile shaders');
+
+    ShaderPrecompiler.compileAll((missing:Int, total:Int) ->
+    {
+      trace('Compiling $missing shaders ($total found)...');
+    }, (done:Int, total:Int) ->
+      {
+        trace('Shader compiling completed: $done/$total');
+        progress(90 + Std.int(10 * done / total), 100);
+      }, () -> afterCompileShaders(progress, finish));
+  }
+
+  static function afterCompileShaders(progress:Int->Int->Void, finish:Void->Void):Void
   {
     progress(10, 10);
     finish();

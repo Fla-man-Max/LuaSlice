@@ -37,6 +37,10 @@ package-lock.json
 .aider*
 .work/
 
+# Python caches
+__pycache__/
+
 # Cppia stuff
 sdk/
 export_classes.info
+

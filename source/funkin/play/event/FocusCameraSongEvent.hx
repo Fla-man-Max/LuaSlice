@@ -273,7 +273,7 @@ class FocusCameraSongEvent extends SongEvent
           'Elastic' => 'elastic',
           'Back' => 'back',
           'Bounce' => 'bounce',
-          'Circ ' => 'circ',
+          'Circ' => 'circ',
         ]
       },
       {

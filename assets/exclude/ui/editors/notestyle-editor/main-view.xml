@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vbox width="100%" height="100%">
+	<menubar id="menubar" width="100%">
+		<menu text="File" id="menuFile">
+			<menu-item id="menuSave" text="Save" shortcutText="Ctrl+S" />
+			<menu-item id="menuReload" text="Reload From Game" />
+			<menu-separator />
+			<menu-item id="menuExit" text="Exit" />
+		</menu>
+		<menu text="Edit" id="menuEdit">
+			<menu-item id="menuUndo" text="Undo" shortcutText="Ctrl+Z" />
+			<menu-item id="menuRedo" text="Redo" shortcutText="Ctrl+Y" />
+		</menu>
+	</menubar>
+	<hbox width="100%" height="100%">
+		<frame text="Style" width="260" height="100%">
+			<scrollview width="100%" height="100%" contentWidth="100%">
+				<vbox width="100%" style="spacing:6px;">
+					<label text="Note Style" />
+					<dropdown id="stylePicker" width="100%" searchable="true" />
+					<label text="Player Uses" />
+					<dropdown id="playerPicker" width="100%" />
+					<label text="Opponent Uses" />
+					<dropdown id="opponentPicker" width="100%" />
+					<button id="btnSplash" text="Play Splash" width="100%" />
+					<button id="btnCover" text="Play Hold Cover" width="100%" />
+					<label text="Save In" />
+					<dropdown id="destPicker" width="100%" />
+					<label text="Style Id" />
+					<textfield id="nameField" width="100%" />
+					<button id="btnSave" text="Save" width="100%" />
+				</vbox>
+			</scrollview>
+		</frame>
+		<box id="previewArea" width="100%" height="100%" />
+		<frame text="Offsets" width="280" height="100%">
+			<scrollview width="100%" height="100%" contentWidth="100%">
+				<vbox width="100%" style="spacing:4px;">
+					<label text="Arrows" />
+					<grid columns="2" width="100%">
+						<label text="Size" verticalAlign="center" />
+						<number-stepper id="strumScale" width="100%" pos="1" min="0.05" max="10" step="0.05" precision="2" />
+						<label text="X" verticalAlign="center" />
+						<number-stepper id="strumX" width="100%" pos="0" min="-3000" max="3000" step="1" precision="0" />
+						<label text="Y" verticalAlign="center" />
+						<number-stepper id="strumY" width="100%" pos="0" min="-3000" max="3000" step="1" precision="0" />
+					</grid>
+					<label text="Splash" />
+					<grid columns="2" width="100%">
+						<label text="Size" verticalAlign="center" />
+						<number-stepper id="splashScale" width="100%" pos="1" min="0.05" max="10" step="0.05" precision="2" />
+						<label text="X" verticalAlign="center" />
+						<number-stepper id="splashX" width="100%" pos="0" min="-3000" max="3000" step="1" precision="0" />
+						<label text="Y" verticalAlign="center" />
+						<number-stepper id="splashY" width="100%" pos="0" min="-3000" max="3000" step="1" precision="0" />
+					</grid>
+					<label text="Hold Cover" />
+					<grid columns="2" width="100%">
+						<label text="X" verticalAlign="center" />
+						<number-stepper id="coverX" width="100%" pos="0" min="-3000" max="3000" step="1" precision="0" />
+						<label text="Y" verticalAlign="center" />
+						<number-stepper id="coverY" width="100%" pos="0" min="-3000" max="3000" step="1" precision="0" />
+						<label text="End X" verticalAlign="center" />
+						<number-stepper id="coverEndX" width="100%" pos="0" min="-3000" max="3000" step="1" precision="0" />
+						<label text="End Y" verticalAlign="center" />
+						<number-stepper id="coverEndY" width="100%" pos="0" min="-3000" max="3000" step="1" precision="0" />
+					</grid>
+				</vbox>
+			</scrollview>
+		</frame>
+	</hbox>
+	<box id="bottomBar" width="100%" height="40" styleName="bottomBar" verticalAlign="bottom">
+		<style>
+			.bottomBar {
+				background-color: $solid-background-color;
+				padding: 8px;
+			}
+		</style>
+		<label id="status" text="" verticalAlign="center" />
+	</box>
+</vbox>

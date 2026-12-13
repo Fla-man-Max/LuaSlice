@@ -35,9 +35,38 @@ typedef NoteStyleData =
   var fallback:Null<String>;
 
   /**
+   * The note style the player's arrows and notes use when a song uses this style.
+   * @default null (this style)
+   */
+  @:optional
+  var playerStyle:Null<String>;
+
+  /**
+   * The note style the opponent's arrows and notes use when a song uses this style.
+   * @default null (this style)
+   */
+  @:optional
+  var opponentStyle:Null<String>;
+
+  @:optional
+  var rgb:Null<NoteStyleRgbData>;
+
+  /**
    * Data for each of the assets in the note style.
    */
   var assets:NoteStyleAssetsData;
+}
+
+typedef NoteStyleRgbData =
+{
+  @:optional @:default(true)
+  var enabled:Bool;
+
+  @:optional
+  var baseBody:Array<Int>;
+
+  @:optional
+  var baseOutline:Array<Int>;
 }
 
 typedef NoteStyleAssetsData =
@@ -143,6 +172,12 @@ typedef NoteStyleAssetsData =
   var comboNumber8:NoteStyleAssetData<NoteStyleData_ComboNum>;
   @:optional
   var comboNumber9:NoteStyleAssetData<NoteStyleData_ComboNum>;
+
+  /**
+   * The "COMBO" word shown to the right of the combo digits.
+   */
+  @:optional
+  var comboWord:NoteStyleAssetData<NoteStyleData_ComboNum>;
 }
 
 /**
@@ -168,6 +203,20 @@ typedef NoteStyleAssetData<T> =
    */
   @:default([0, 0]) @:optional
   var offsets:Null<Array<Float>>;
+
+  /**
+   * The render type of the note.
+   * @default "sparrow"
+   */
+  @:default('sparrow') @:optional
+  var renderType:String;
+
+  /**
+   * Various settings for the note.
+   * Only available for texture atlases.
+   */
+  @:optional
+  var atlasSettings:funkin.data.stage.StageData.TextureAtlasData;
 
   /**
    * If true, the note is a pixel sprite, and will be rendered without anti-aliasing.
@@ -203,10 +252,21 @@ typedef NoteStyleData_Note =
 typedef NoteStyleData_Countdown =
 {
   var audioPath:String;
+
+  @:optional
+  var frameName:String;
 }
 
 typedef NoteStyleData_HoldNote =
 {
+  @:optional
+  var leftOffsets:Array<Float>;
+  @:optional
+  var downOffsets:Array<Float>;
+  @:optional
+  var upOffsets:Array<Float>;
+  @:optional
+  var rightOffsets:Array<Float>;
 }
 
 typedef NoteStyleData_Judgement =
@@ -273,6 +333,9 @@ typedef NoteStyleData_HoldNoteCover =
    */
   @:optional @:default(true)
   var enabled:Bool;
+
+  @:optional
+  var endOffsets:Array<Float>;
 
   @:optional
   var left:NoteStyleData_HoldNoteCoverDirectionData;

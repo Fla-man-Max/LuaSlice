@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="notes-RGB.png">
+	<SubTexture name="staticUp0001" x="0" y="0" width="17" height="17" />
+	<SubTexture name="noteUp0001" x="0" y="17" width="17" height="17" />
+	<SubTexture name="pressedUp0001" x="0" y="17" width="17" height="17" />
+	<SubTexture name="pressedUp0002" x="0" y="34" width="17" height="17" />
+	<SubTexture name="confirmUp0001" x="0" y="51" width="17" height="17" />
+	<SubTexture name="confirmUp0002" x="0" y="68" width="17" height="17" />
+</TextureAtlas>

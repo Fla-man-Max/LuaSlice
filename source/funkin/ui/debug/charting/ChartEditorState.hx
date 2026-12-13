@@ -1,6 +1,5 @@
 package funkin.ui.debug.charting;
 
-import funkin.ui.transition.Transition;
 #if FEATURE_CHART_EDITOR
 import flixel.FlxBasic;
 import flixel.FlxCamera;
@@ -54,63 +53,69 @@ import funkin.play.components.Subtitles;
 import funkin.play.event.SongEvent;
 import funkin.play.notes.NoteSprite;
 import funkin.play.notes.notekind.NoteKindManager;
+import funkin.play.notes.notestyle.NoteStyle;
 import funkin.play.song.Song;
 import funkin.play.stage.Stage;
 import funkin.save.Save;
 import funkin.ui.debug.FunkinDebugDisplay.DebugDisplayMode;
 import funkin.ui.debug.cameraeditor.CameraEditorState;
+import funkin.ui.debug.charting.commands.ChartEditorCommand;
 import funkin.ui.debug.charting.commands.comments.AddCommentCommand;
 import funkin.ui.debug.charting.commands.events.AddEventsCommand;
-import funkin.ui.debug.charting.commands.timing.AddNewTimeChangeCommand;
-import funkin.ui.debug.charting.commands.notes.AddNotesCommand;
-import funkin.ui.debug.charting.commands.ChartEditorCommand;
-import funkin.ui.debug.charting.util.ChartEditorScaleMode;
+import funkin.ui.debug.charting.commands.events.MoveEventsCommand;
+import funkin.ui.debug.charting.commands.events.RemoveEventsCommand;
 import funkin.ui.debug.charting.commands.items.CopyItemsCommand;
 import funkin.ui.debug.charting.commands.items.CutItemsCommand;
+import funkin.ui.debug.charting.commands.items.MoveItemsCommand;
+import funkin.ui.debug.charting.commands.items.PasteItemsCommand;
+import funkin.ui.debug.charting.commands.items.RemoveItemsCommand;
+import funkin.ui.debug.charting.commands.notes.AddNotesCommand;
+import funkin.ui.debug.charting.commands.notes.ExtendNoteLengthCommand;
+import funkin.ui.debug.charting.commands.notes.FlipNotesCommand;
+import funkin.ui.debug.charting.commands.notes.MirrorNotesCommand;
+import funkin.ui.debug.charting.commands.notes.MoveNotesCommand;
+import funkin.ui.debug.charting.commands.notes.RemoveNotesCommand;
+import funkin.ui.debug.charting.commands.notes.RemoveNotesUnderMovedCommand;
+import funkin.ui.debug.charting.commands.notes.RemoveStackedNotesCommand;
 import funkin.ui.debug.charting.commands.selection.DeselectAllItemsBetweenTimeCommand;
 import funkin.ui.debug.charting.commands.selection.DeselectAllItemsCommand;
 import funkin.ui.debug.charting.commands.selection.DeselectItemsCommand;
-import funkin.ui.debug.charting.commands.notes.ExtendNoteLengthCommand;
-import funkin.ui.debug.charting.commands.notes.FlipNotesCommand;
 import funkin.ui.debug.charting.commands.selection.InvertSelectedItemsCommand;
-import funkin.ui.debug.charting.commands.notes.MirrorNotesCommand;
-import funkin.ui.debug.charting.commands.events.MoveEventsCommand;
-import funkin.ui.debug.charting.commands.items.MoveItemsCommand;
-import funkin.ui.debug.charting.commands.notes.MoveNotesCommand;
-import funkin.ui.debug.charting.commands.items.PasteItemsCommand;
-import funkin.ui.debug.charting.commands.events.RemoveEventsCommand;
-import funkin.ui.debug.charting.commands.items.RemoveItemsCommand;
-import funkin.ui.debug.charting.commands.notes.RemoveNotesCommand;
-import funkin.ui.debug.charting.commands.notes.RemoveStackedNotesCommand;
 import funkin.ui.debug.charting.commands.selection.SelectAllItemsBetweenTimeCommand;
 import funkin.ui.debug.charting.commands.selection.SelectAllItemsCommand;
 import funkin.ui.debug.charting.commands.selection.SelectItemsCommand;
 import funkin.ui.debug.charting.commands.selection.SetItemSelectionCommand;
 import funkin.ui.debug.charting.commands.song.SwitchDifficultyCommand;
-import funkin.ui.debug.charting.components.palette.ChartEditorCommandPalette;
+import funkin.ui.debug.charting.commands.timing.AddNewTimeChangeCommand;
 import funkin.ui.debug.charting.components.comments.ChartEditorCommentPanel;
 import funkin.ui.debug.charting.components.comments.ChartEditorCommentPinSprite;
+import funkin.ui.debug.charting.components.grid.ChartEditorDifficultyHeatmap;
+import funkin.ui.debug.charting.components.grid.ChartEditorGridLines;
+import funkin.ui.debug.charting.components.grid.ChartEditorMeasureTicks;
+import funkin.ui.debug.charting.components.grid.ChartEditorSelectionSquareSprite;
+import funkin.ui.debug.charting.components.grid.ChartEditorWaveformSprite;
 import funkin.ui.debug.charting.components.notes.ChartEditorEventSprite;
 import funkin.ui.debug.charting.components.notes.ChartEditorHoldNoteSprite;
-import funkin.ui.debug.charting.components.grid.ChartEditorGridLines;
-import funkin.ui.debug.charting.components.grid.ChartEditorWaveformSprite;
-import funkin.ui.debug.charting.components.grid.ChartEditorMeasureTicks;
-import funkin.ui.debug.charting.components.grid.ChartEditorDifficultyHeatmap;
+import funkin.ui.debug.charting.components.notes.ChartEditorNoteSprite;
+import funkin.ui.debug.charting.components.palette.ChartEditorCommandPalette;
+import funkin.ui.debug.charting.components.playbar.ChartEditorNotePreview;
+import funkin.ui.debug.charting.components.playbar.ChartEditorPlaybarHead;
+import funkin.ui.debug.charting.components.playbar.ChartEditorPlaybarMixer;
+import funkin.ui.debug.charting.handlers.ui.ChartEditorToolboxHandler;
 import funkin.ui.debug.charting.selection.ChartEditorCommentItems;
 import funkin.ui.debug.charting.selection.ChartEditorSelectable;
+import funkin.ui.debug.charting.selection.ChartEditorSelectableItems;
 import funkin.ui.debug.charting.selection.ChartEditorSubBeatItems;
 import funkin.ui.debug.charting.selection.ChartEditorTimeChangeItems;
-import funkin.ui.debug.charting.components.playbar.ChartEditorNotePreview;
-import funkin.ui.debug.charting.components.notes.ChartEditorNoteSprite;
-import funkin.ui.debug.charting.components.playbar.ChartEditorPlaybarHead;
-import funkin.ui.debug.charting.components.grid.ChartEditorSelectionSquareSprite;
-import funkin.ui.debug.charting.handlers.ui.ChartEditorToolboxHandler;
 import funkin.ui.debug.charting.toolboxes.ChartEditorDifficultyToolbox;
-import funkin.ui.debug.charting.toolboxes.ChartEditorListKeyTarget;
 import funkin.ui.debug.charting.toolboxes.ChartEditorEventDataToolbox;
+import funkin.ui.debug.charting.toolboxes.ChartEditorListKeyTarget;
+import funkin.ui.debug.charting.toolboxes.ChartEditorMetadataToolbox;
 import funkin.ui.debug.charting.toolboxes.ChartEditorTimingToolbox;
+import funkin.ui.debug.charting.util.ChartEditorScaleMode;
 import funkin.ui.haxeui.components.CharacterPlayer;
 import funkin.ui.mainmenu.MainMenuState;
+import funkin.ui.transition.Transition;
 import funkin.ui.transition.preload.hotreload.HotReloadState.HotReloadStateParams;
 import funkin.util.Constants;
 import funkin.util.FileUtil;
@@ -138,6 +143,7 @@ import haxe.ui.containers.menus.Menu;
 import haxe.ui.containers.menus.MenuBar;
 import haxe.ui.containers.menus.MenuCheckBox;
 import haxe.ui.containers.menus.MenuItem;
+import haxe.ui.core.Component;
 import haxe.ui.core.Screen;
 import haxe.ui.dragdrop.DragManager;
 import haxe.ui.events.DragEvent;
@@ -192,7 +198,21 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   /**
    * Zoom levels the grid can be scaled to.
    */
-  public static final ZOOM_LEVELS:Array<Float> = [0.1, 0.15, 0.25, 0.375, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8];
+  public static final ZOOM_LEVELS:Array<Float> = [
+    0.1,
+    0.15,
+    0.25,
+    0.375,
+    0.5,
+    0.75,
+    1,
+    1.5,
+    2,
+    3,
+    4,
+    6,
+    8
+  ];
 
   /**
    * The index of the default zoom level in `ZOOM_LEVELS`.
@@ -225,9 +245,24 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   public static final MENU_BAR_HEIGHT:Int = 32;
 
   /**
-   * The height of the playbar in the layout.
+   * The height of the playbar itself.
    */
-  public static final PLAYBAR_HEIGHT:Int = 48;
+  public static final PLAYBAR_BASE_HEIGHT:Int = 48;
+
+  /**
+   * The height of the playbar in the layout, including the mixer bar above it when shown.
+   */
+  public static var PLAYBAR_HEIGHT(get, never):Int;
+
+  static function get_PLAYBAR_HEIGHT():Int
+  {
+    return PLAYBAR_BASE_HEIGHT + (playbarMixerShown ? ChartEditorPlaybarMixer.HEIGHT : 0);
+  }
+
+  /**
+   * Whether the mixer bar is shown, kept static so `PLAYBAR_HEIGHT` can read it.
+   */
+  static var playbarMixerShown:Bool = false;
 
   /**
    * The height of the note selection buttons above the grid.
@@ -340,8 +375,15 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
       LEFT, DOWN, UP, RIGHT,
          A,    S,  W,     D
     ],
+    NumberKeysCondensed => [ONE, TWO, THREE, FOUR],
+    WASDKeysCondensed => [A, S, W, D],
     None => []
   ];
+
+  /**
+   * Live input styles where Shift moves the keys to the opponent's side.
+   */
+  public static final LIVE_INPUT_CONDENSED:Array<ChartEditorLiveInputStyle> = [NumberKeysCondensed, WASDKeysCondensed];
 
   /**
    * INSTANCE DATA
@@ -408,7 +450,6 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   }
 
   /**
-   * Last step a note can be snapped to while still fitting on the grid.
    * Dependent on the current note snap.
    */
   var lastSnappedGridStep(get, never):Float;
@@ -435,17 +476,52 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     return value;
   }
 
+  /**
+   * How long the countdown for this song lasts, in milliseconds.
+   * Always based on the first BPM change.
+   */
+  var countdownLengthInMs(get, never):Float;
+
+  function get_countdownLengthInMs():Float
+  {
+    @:privateAccess
+    var denominator:Int = Conductor.instance.timeChanges[0]?.timeSignatureDen ?? Constants.DEFAULT_TIME_SIGNATURE_DEN;
+    var firstBeatLengthInMs:Float = ((Constants.SECS_PER_MIN / Conductor.instance.startingBPM) * Constants.MS_PER_SEC) * (4 / denominator);
+    return (firstBeatLengthInMs * Constants.COUNTDOWN_LENGTH_BEATS);
+  }
+
+  /**
+   * How long the countdown for this song lasts, in steps.
+   */
+  var countdownLengthInSteps(get, never):Float;
+
+  function get_countdownLengthInSteps():Float
+  {
+    // The alt instrumental preview starts the audio earlier than the chart, so let the view reach the start of it.
+    return (Constants.COUNTDOWN_LENGTH_BEATS + Math.max(0, altInstrumentalPreviewOffsetBeats)) * Constants.STEPS_PER_BEAT;
+  }
+
+  /**
+   * How long the countdown for this song lasts, in pixels.
+   */
+  var countdownLengthInPixels(get, never):Float;
+
+  function get_countdownLengthInPixels():Float
+  {
+    return Std.int(ChartEditorTimeScale.stepToPixels(Math.ceil(countdownLengthInSteps)));
+  }
+
   // Scroll Position
 
   /**
    * The relative scroll position in the song, in pixels.
    * One pixel is 1/40 of 1 step, and 1/160 of 1 beat.
    */
-  var scrollPositionInPixels(default, set):Float = -1.0;
+  var scrollPositionInPixels(default, set):Float = 0.0;
 
   function set_scrollPositionInPixels(value:Float):Float
   {
-    if (value < 0)
+    if (value < -countdownLengthInPixels)
     {
       // If we're scrolling up, and we hit the top,
       // but the playhead is in the middle, move the playhead up.
@@ -455,11 +531,11 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
         playheadPositionInPixels -= amount;
       }
 
-      value = 0;
+      value = -countdownLengthInPixels;
     }
 
     // Make sure playhead doesn't scroll outside the song.
-    if (value + playheadPositionInPixels < 0) playheadPositionInPixels = -value;
+    if (value + playheadPositionInPixels < -countdownLengthInPixels) playheadPositionInPixels = -countdownLengthInPixels - value;
     if (value + playheadPositionInPixels > songLengthInPixels) playheadPositionInPixels = songLengthInPixels - value;
 
     if (value > songLengthInPixels) value = songLengthInPixels;
@@ -471,41 +547,79 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
     this.scrollPositionInPixels = value;
 
-    // Move the grid sprite to the correct position.
+    refreshGridPosition();
+    if (selectionBoxStartPos != null) selectionBoxStartPos.y -= diff * ChartEditorTimeScale.VIEW_DIRECTION;
+
+    return this.scrollPositionInPixels;
+  }
+
+  function refreshGridPosition():Void
+  {
     if (gridTiledSprite != null && measureTicks != null)
     {
-      gridTiledSprite.y = -scrollPositionInPixels + (GRID_INITIAL_Y_POS);
+      positionGridSprite();
 
       // The waveforms only rebuild when the view leaves the chunk they cover.
       for (member in audioWaveforms.members)
       {
-        if (member != null) member.refresh(gridTiledSprite.y);
+        if (member != null) member.refresh();
       }
     }
 
     // Move the rendered notes to the correct position.
-    renderedNotes.setPosition(gridTiledSprite?.x ?? 0.0, gridTiledSprite?.y ?? 0.0);
-    renderedHoldNotes.setPosition(gridTiledSprite?.x ?? 0.0, gridTiledSprite?.y ?? 0.0);
-    renderedEvents.setPosition(gridTiledSprite?.x ?? 0.0, gridTiledSprite?.y ?? 0.0);
-    renderedSelectionSquares.setPosition(gridTiledSprite?.x ?? 0.0, gridTiledSprite?.y ?? 0.0);
+    var originX:Float = gridTiledSprite?.x ?? 0.0;
+    var originY:Float = (gridTiledSprite == null) ? 0.0 : gridOriginY;
+    renderedNotes.setPosition(originX, originY);
+    renderedHoldNotes.setPosition(originX, originY);
+    renderedEvents.setPosition(originX, originY);
+    renderedSelectionSquares.setPosition(originX, originY);
     gridLines?.refresh(gridLinesDirty);
     gridLinesDirty = false;
-    // Offset the selection box start position, if we are dragging.
-    if (selectionBoxStartPos != null) selectionBoxStartPos.y += isViewDownscroll ? diff : -diff;
-    if (isViewDownscroll) noteDisplayDirty = true;
 
     // Update the note preview.
     this.setNotePreviewViewportBounds(this.calculateNotePreviewViewportBounds());
     this.refreshNotePreviewPlayheadPosition();
 
     if (measureTicks != null) this.handleMeasureTickPosition();
-    return this.scrollPositionInPixels;
   }
 
-  /**
-   * The relative scroll position in the song, converted to steps.
-   * NOT dependent on BPM, because the size of a grid square does not change with BPM.
-   */
+  var gridPlayheadBaseY(get, never):Float;
+
+  function get_gridPlayheadBaseY():Float
+  {
+    return isViewDownscroll ? FlxG.height - PLAYBAR_HEIGHT - GRID_PLAYHEAD_MARGIN : GRID_INITIAL_Y_POS;
+  }
+
+  var gridOriginY(get, never):Float;
+
+  function get_gridOriginY():Float
+  {
+    return gridPlayheadBaseY - scrollPositionInPixels * ChartEditorTimeScale.VIEW_DIRECTION;
+  }
+
+  function gridToScreenY(pixels:Float):Float
+  {
+    return gridOriginY + pixels * ChartEditorTimeScale.VIEW_DIRECTION;
+  }
+
+  function screenToGridY(screenY:Float):Float
+  {
+    return (screenY - gridOriginY) * ChartEditorTimeScale.VIEW_DIRECTION;
+  }
+
+  function gridRangeScreenTop(startPixels:Float, endPixels:Float):Float
+  {
+    return Math.min(gridToScreenY(startPixels), gridToScreenY(endPixels));
+  }
+
+  function positionGridSprite():Void
+  {
+    if (gridTiledSprite == null) return;
+    gridTiledSprite.y = (
+      isViewDownscroll ? gridOriginY - gridTiledSprite.height : gridOriginY)
+      - countdownLengthInPixels * ChartEditorTimeScale.VIEW_DIRECTION;
+  }
+
   var scrollPositionInSteps(get, set):Float;
 
   function get_scrollPositionInSteps():Float
@@ -549,13 +663,13 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   function set_playheadPositionInPixels(value:Float):Float
   {
     // Make sure playhead doesn't go outside the song.
-    if (value + scrollPositionInPixels < 0) value = -scrollPositionInPixels;
+    if (value + scrollPositionInPixels < -countdownLengthInPixels) value = -countdownLengthInPixels - scrollPositionInPixels;
     if (value + scrollPositionInPixels > songLengthInPixels) value = songLengthInPixels - scrollPositionInPixels;
 
     this.playheadPositionInPixels = value;
 
     // Move the playhead sprite to the correct position.
-    gridPlayhead.y = transformChartY(this.playheadPositionInPixels + GRID_INITIAL_Y_POS, PLAYHEAD_HEIGHT);
+    gridPlayhead.y = gridPlayheadBaseY + this.playheadPositionInPixels * ChartEditorTimeScale.VIEW_DIRECTION;
 
     this.updatePlayheadGhostHoldNotes();
     this.refreshNotePreviewPlayheadPosition();
@@ -649,7 +763,12 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
    * The internal index of what note snapping value is in use.
    * Increment to make placement more preceise and decrement to make placement less precise.
    */
-  var noteSnapQuantIndex:Int = BASE_QUANT_INDEX;
+  var noteSnapQuantIndex(default, set):Int = BASE_QUANT_INDEX;
+
+  function set_noteSnapQuantIndex(value:Int):Int
+  {
+    return noteSnapQuantIndex = Std.int(clamp(value, 0, SNAP_QUANTS.length - 1));
+  }
 
   /**
    * The current note snapping value.
@@ -885,6 +1004,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   var touchScrollPosition:Float = 0;
   var touchPlayheadPosition:Float = 0;
   var longPressDuration:Float = 1.5;
+  var touchDragDistance:Float = 12;
   var touchContextMenu:Null<funkin.ui.debug.charting.dialogs.ChartEditorTouchContextMenu>;
   #end
 
@@ -895,13 +1015,13 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
   public function transformChartY(upscrollY:Float, objectHeight:Float):Float
   {
-    return isViewDownscroll ? GRID_INITIAL_Y_POS + FlxG.height - PLAYBAR_HEIGHT - upscrollY - objectHeight : upscrollY;
+    return upscrollY;
   }
 
   /** Convert a screen Y to song-grid pixels, before applying zoom or time scaling. */
   public function gridYToChartY(screenY:Float):Float
   {
-    return transformChartY(screenY, 0) - gridTiledSprite.y;
+    return screenToGridY(screenY);
   }
 
   function isOverChartGrid(x:Float, y:Float):Bool
@@ -951,6 +1071,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   function set_isViewDownscroll(value:Bool):Bool
   {
     isViewDownscroll = value;
+    ChartEditorTimeScale.VIEW_DIRECTION = value ? -1 : 1;
 
     // Make sure view is updated when we change view modes.
     noteDisplayDirty = true;
@@ -961,16 +1082,29 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     waveformsDirty = true;
     if (gridTiledSprite != null)
     {
-      gridLines?.refresh(true);
-      for (waveform in audioWaveforms.members) waveform?.refresh(gridTiledSprite.y);
+      refreshGridPosition();
+      playheadPositionInPixels = playheadPositionInPixels;
+      measureTicks?.setHeight(songLengthInPixels);
     }
-    if (measureTicks != null) measureTicks.updateMeasureNumbers(true);
-    if (gridPlayhead != null) playheadPositionInPixels = playheadPositionInPixels;
-    this.scrollPositionInPixels = this.scrollPositionInPixels;
     // Characters have probably changed too.
     healthIconsDirty = true;
+    this.positionSubtitles();
 
     return isViewDownscroll;
+  }
+
+  function updateSelectButtonsY():Void
+  {
+    var buttonY:Float = selectButtonsY();
+    for (button in [buttonSelectOpponent, buttonSelectPlayer, buttonSelectEvent, buttonSelectDummy])
+    {
+      if (button != null) button.y = buttonY;
+    }
+  }
+
+  public function selectButtonsY():Float
+  {
+    return isViewDownscroll ? FlxG.height - PLAYBAR_HEIGHT - NOTE_SELECT_BUTTON_HEIGHT - 4 : NOTE_SELECT_BUTTON_Y;
   }
 
   /**
@@ -992,6 +1126,11 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   }
 
   var difficultyHeatmap:Null<ChartEditorDifficultyHeatmap> = null;
+
+  /**
+   * Whether transparent character previews show a reflection under the character.
+   */
+  var showPreviewReflections:Bool = true;
 
   /**
    * Set when the notes or scroll speed change, so the heatmap is redrawn the next time it shows.
@@ -1063,7 +1202,17 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
    * Finished filter jobs.
    */
   var waveformFilterResults:sys.thread.Deque<WaveformFilterResult> = new sys.thread.Deque();
+
+  /**
+   * Finished jobs building the base waveform of a track.
+   */
+  var waveformLoadResults:sys.thread.Deque<WaveformLoadResult> = new sys.thread.Deque();
   #end
+
+  /**
+   * The audio bytes of every track whose base waveform is being built right now, so each track is only built once.
+   */
+  var waveformLoadsPending:Array<haxe.io.Bytes> = [];
 
   /**
    * Whether to show the instrumental waveform in the chart editor.
@@ -1087,7 +1236,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
   function get_usingInstrumentalWaveform():Bool
   {
-    if (showInstrumentalWaveform) return true;
+    if (showInstrumentalWaveform || altInstrumentalPreviewId != null) return true;
     if (audioVocalTrackGroup.length > 0) return false;
     for (waveform in audioWaveforms.members)
     {
@@ -1121,6 +1270,17 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   }
 
   /**
+   * Whether to shade every other beat darker.
+   */
+  var showBeatShading(default, set):Bool = true;
+
+  function set_showBeatShading(value:Bool):Bool
+  {
+    if (value != showBeatShading) gridLinesDirty = true;
+    return showBeatShading = value;
+  }
+
+  /**
    * Whether to draw a dim line on every snap of the current note snap.
    */
   var showSnapLines(default, set):Bool = true;
@@ -1137,13 +1297,40 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   var showCursorLine:Bool = true;
 
   var showPlayerView:Bool = false;
-  var gridPlayerView:Null<flixel.FlxSprite> = null;
-  var gridPlayerViewEdge:Null<flixel.FlxSprite> = null;
+  var gridColumnViews:Array<flixel.FlxSprite> = [];
+  var gridColumnViewEdges:Array<flixel.FlxSprite> = [];
 
   /**
    * How opaque the grid backing is, from 0 to 1.
    */
   var gridBackingAlpha(default, set):Float = ChartEditorThemeHandler.GRID_BACKING_ALPHA;
+
+  /**
+   * Grid visuals only; both appearances share the Preview 4 timeline and lane mapping.
+   */
+  var gridAppearance(default, set):String = 'preview4';
+
+  function set_gridAppearance(value:String):String
+  {
+    value = value == 'classic' ? 'classic' : 'preview4';
+    if (value == gridAppearance) return gridAppearance;
+    gridAppearance = value;
+    gridLinesDirty = true;
+    if (gridLines != null)
+    {
+      gridLines.updateTheme();
+      gridLines.refresh(true);
+      gridLinesDirty = false;
+    }
+    return gridAppearance;
+  }
+
+  public function setGridAppearance(value:String):Void
+  {
+    final previous = gridAppearance;
+    gridAppearance = value;
+    if (gridAppearance != previous) this.queuePreferenceSave();
+  }
 
   function set_gridBackingAlpha(value:Float):Float
   {
@@ -1166,6 +1353,8 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     currentTheme = value;
     this.updateTheme();
     waveformsDirty = true;
+    gridLinesDirty = true;
+    commentDisplayDirty = true;
     return value;
   }
 
@@ -1224,8 +1413,27 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
   function get_isCursorOverHaxeUI():Bool
   {
-    return Screen.instance.hasSolidComponentUnderPoint(cursorPointer.gameX / haxe.ui.Toolkit.scaleX, cursorPointer.gameY / haxe.ui.Toolkit.scaleY);
+    return solidComponentsUnderCursor().length > 0;
   }
+
+  function solidComponentsUnderCursor():Array<Component>
+  {
+    var mouseX:Float = FlxG.mouse.viewX;
+    var mouseY:Float = FlxG.mouse.viewY;
+    if (!solidUnderCursorValid || solidUnderCursorX != mouseX || solidUnderCursorY != mouseY)
+    {
+      solidUnderCursorCache = Screen.instance.findSolidComponentUnderPoint(mouseX, mouseY);
+      solidUnderCursorX = mouseX;
+      solidUnderCursorY = mouseY;
+      solidUnderCursorValid = true;
+    }
+    return solidUnderCursorCache;
+  }
+
+  var solidUnderCursorValid:Bool = false;
+  var solidUnderCursorX:Float = 0;
+  var solidUnderCursorY:Float = 0;
+  var solidUnderCursorCache:Array<Component> = [];
 
   /**
    * Whether the user's mouse cursor is hovering over a comment, and not any other component of the HaxeUI.
@@ -1235,7 +1443,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
   function get_canScrollComment():Bool
   {
-    for (component in Screen.instance.findSolidComponentUnderPoint(FlxG.mouse.viewX, FlxG.mouse.viewY))
+    for (component in solidComponentsUnderCursor())
     {
       if (!Std.isOfType(component, ChartEditorCommentPanel) && component.findAncestor(null, ChartEditorCommentPanel) == null) return false;
       if (Std.isOfType(component, TextArea) && component.findComponent(VerticalScroll, false) != null) return false;
@@ -1303,17 +1511,45 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   var hitsoundVolumeOpponent:Float = 1.0;
 
   /**
-   * The audio volume before it was toggled to zero.
-   * Metronome, hitsounds (player and opponent), instrumental, vocals (player and opponent)
+   * The ids of the items hidden from the bottom bar.
    */
-  var previousAudioVolumes:Array<Float> = [
-    1.0,
-    1.0,
-    1.0,
-    1.0,
-    1.0,
-    1.0
-  ];
+  var hiddenPlaybarItems:Array<String> = [];
+
+  /**
+   * Whether the mixer bar above the bottom bar is shown.
+   */
+  var showPlaybarMixer(default, set):Bool = false;
+
+  function set_showPlaybarMixer(value:Bool):Bool
+  {
+    showPlaybarMixer = value;
+    playbarMixerShown = value;
+    if (playbarMixer != null)
+    {
+      playbarMixer.setShown(value);
+      playbarMixer.reposition();
+    }
+    onResize(FlxG.width, FlxG.height);
+    return showPlaybarMixer;
+  }
+
+  /**
+   * The mixer bar above the bottom bar.
+   */
+  var playbarMixer:Null<ChartEditorPlaybarMixer> = null;
+
+  /**
+   * The mixer gains in dB, on top of the Preferences volumes.
+   */
+  var mixerGainsDb:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0];
+
+  /**
+   * The linear gain of a mixer channel.
+   */
+  function mixerGain(channel:Int):Float
+  {
+    return Math.pow(10, mixerGainsDb[channel] / 20);
+  }
 
   /**
    * Whether hitsounds are enabled for at least one character.
@@ -1332,12 +1568,8 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
   function set_metronomeMuted(value:Bool):Bool
   {
-    var wasMuted:Bool = metronomeMuted;
     metronomeMuted = value;
-    if (wasMuted && !value)
-    {
-      restoreAudioVolume(metronomeVolume, preferencesVolumeMetronome, preferencesLabelVolumeMetronome, 'Metronome', () -> metronomeVolume = 1.0);
-    }
+    refreshVolumeLabels();
     return metronomeMuted;
   }
 
@@ -1348,23 +1580,31 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
   function set_hitsoundsMuted(value:Bool):Bool
   {
-    var wasMuted:Bool = hitsoundsMuted;
     hitsoundsMuted = value;
-    if (wasMuted && !value)
-    {
-      restoreAudioVolume(hitsoundVolumePlayer, preferencesVolumeHitsoundPlayer, preferencesLabelVolumeHitsoundPlayer, 'Player', () -> hitsoundVolumePlayer = 1.0);
-      restoreAudioVolume(hitsoundVolumeOpponent, preferencesVolumeHitsoundOpponent, preferencesLabelVolumeHitsoundOpponent, 'Opponent', () -> hitsoundVolumeOpponent = 1.0);
-    }
+    refreshVolumeLabels();
     return hitsoundsMuted;
   }
 
-  function restoreAudioVolume(volume:Float, slider:Slider, label:Label, labelPrefix:String, applyVolume:Void->Void):Void
+  /**
+   * Update the Preferences toolbox volume labels, marking any muted audio.
+   */
+  function refreshVolumeLabels():Void
   {
-    if (volume > 0.0) return;
+    // The mixer greys out muted channels.
+    if (playbarMixer != null) playbarMixer.syncFromState();
+    if (preferencesLabelVolumeMetronome == null) return;
 
-    applyVolume();
-    slider.value = 100.0;
-    label.text = '$labelPrefix - 100%';
+    inline function text(prefix:String, slider:Slider, muted:Bool):String
+    {
+      return '$prefix - ${Math.round(slider.pos)}%' + (muted ? ' (Muted)' : '');
+    }
+
+    preferencesLabelVolumeMetronome.text = text('Metronome', preferencesVolumeMetronome, metronomeMuted);
+    preferencesLabelVolumeHitsoundPlayer.text = text('Player', preferencesVolumeHitsoundPlayer, hitsoundsMuted);
+    preferencesLabelVolumeHitsoundOpponent.text = text('Opponent', preferencesVolumeHitsoundOpponent, hitsoundsMuted);
+    preferencesLabelVolumeInstrumental.text = text('Instrumental', preferencesVolumeInstrumental, instrumentalMuted);
+    preferencesLabelVolumeVocalsPlayer.text = text('Player', preferencesVolumeVocalsPlayer, playerVocalsMuted);
+    preferencesLabelVolumeVocalsOpponent.text = text('Opponent', preferencesVolumeVocalsOpponent, opponentVocalsMuted);
   }
 
   var stretchySound1:Null<FunkinSound> = null;
@@ -1373,6 +1613,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
   /**
    * A timer used to auto-save the chart after a period of inactivity.
+   * Will be non-`null` if there are local changes waiting to be backed up.
    */
   var autoSaveTimer:Null<FlxTimer> = null;
 
@@ -1424,6 +1665,8 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
    */
   var currentLiveInputPlaceNoteData:Array<SongNoteData> = [];
 
+  var currentLiveInputHeldColumns:Array<Null<Int>> = [];
+
   /**
    * Defines how "close" two notes must be to be considered stacked, based on steps.
    * For example, setting this to `0.5` (16/32) will highlight notes half a step apart.
@@ -1458,6 +1701,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
    * The amount of vertical steps the note sprite has moved by since the user started dragging.
    */
   var dragTargetCurrentStep:Float = 0;
+
   var dragTargetCurrentColumn:Int = 0;
   var dragAlignToSubBeats:Bool = false;
   var dragStartCursorStep:Float = 0;
@@ -1466,6 +1710,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
    * Where the cursor was when the drag started, in steps, before snapping. Alt drags move freely from here.
    */
   var dragStartCursorFractionalStep:Float = 0;
+
   var dragStartCursorColumn:Int = 0;
   // Hold Note Dragging
 
@@ -1497,8 +1742,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   {
     // This value is true if all elements of the current selection are also in the new selection.
     var newSet:haxe.ds.ObjectMap<SongNoteData, Bool> = new haxe.ds.ObjectMap();
-    for (note in value)
-      newSet.set(note, true);
+    for (note in value) newSet.set(note, true);
     var isSuperset:Bool = true;
     for (note in currentNoteSelection)
     {
@@ -1510,7 +1754,8 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     }
     var isEqual:Bool = isSuperset && currentNoteSelection.length == value.length;
 
-    currentNoteSelection = value;
+    // Always keep our own copy, so the selection never shares an array with the chart or a command's history.
+    currentNoteSelection = value.copy();
     if (value.length > 0)
     {
       // Picking notes lets go of the other kinds of items.
@@ -1539,8 +1784,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   {
     // This value is true if all elements of the current overlapping array are also in the new array.
     var newSet:haxe.ds.ObjectMap<SongNoteData, Bool> = new haxe.ds.ObjectMap();
-    for (note in value)
-      newSet.set(note, true);
+    for (note in value) newSet.set(note, true);
     var isSuperset:Bool = true;
     for (note in currentOverlappingNotes)
     {
@@ -1577,7 +1821,8 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
   function set_currentEventSelection(value:Array<SongEventData>):Array<SongEventData>
   {
-    currentEventSelection = value;
+    // Always keep our own copy, so the selection never shares an array with the chart or a command's history.
+    currentEventSelection = value.copy();
     if (value.length > 0)
     {
       // Picking events lets go of the other kinds of items, the same as notes.
@@ -1619,6 +1864,11 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   var undoHistory:Array<ChartEditorCommand> = [];
 
   /**
+   * How many commands can be undone.
+   */
+  static final MAX_UNDO_HISTORY:Int = 250;
+
+  /**
    * The list of commands that have been undone. Used for redoing previous actions.
    */
   var redoHistory:Array<ChartEditorCommand> = [];
@@ -1631,7 +1881,6 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   var noteDisplayDirty:Bool = true;
 
   var notesNeedSort:Bool = true;
-
   // bunch of caches for various sets of notes and events.
   var windowNotes:Array<SongNoteData> = [];
   var windowNoteSet:haxe.ds.ObjectMap<SongNoteData, Bool> = new haxe.ds.ObjectMap();
@@ -1639,6 +1888,9 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   var selectedNoteSet:haxe.ds.ObjectMap<SongNoteData, Bool> = new haxe.ds.ObjectMap();
   var selectedEventSet:haxe.ds.ObjectMap<SongEventData, Bool> = new haxe.ds.ObjectMap();
   var stackedNoteSet:haxe.ds.ObjectMap<SongNoteData, Bool> = new haxe.ds.ObjectMap();
+  var pendingMovedNotes:Array<SongNoteData> = [];
+  var pendingMovedCheckedSelection:Null<Array<SongNoteData>> = null;
+  var pendingMovedCheckedRevision:Int = -1;
   var displayedNoteSet:haxe.ds.ObjectMap<SongNoteData, Bool> = new haxe.ds.ObjectMap();
   var displayedEventSet:haxe.ds.ObjectMap<SongEventData, Bool> = new haxe.ds.ObjectMap();
   var displayedHoldNotes:haxe.ds.ObjectMap<SongNoteData, ChartEditorHoldNoteSprite> = new haxe.ds.ObjectMap();
@@ -2247,17 +2499,38 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   {
     // Initialize to the default value if not set.
     if (currentSongChartData.editorData == null) currentSongChartData.editorData = new SongChartEditorData();
-    // Initialize to the default value if not set.
-    if (currentSongChartData.editorData.comments == null) currentSongChartData.editorData.comments = [];
-
-    return currentSongChartData.editorData.comments;
+    return difficultyCommentMap().get(selectedDifficulty);
   }
 
   function set_currentSongChartCommentData(value:Array<CommentData>):Array<CommentData>
   {
-    if (currentSongChartData.editorData == null) currentSongChartData.editorData = new SongChartEditorData();
+    difficultyCommentMap().set(selectedDifficulty, value);
+    return value;
+  }
 
-    return currentSongChartData.editorData.comments = value;
+  /**
+   * The comments of every difficulty in the current variation, with a list ready for the selected one.
+   */
+  function difficultyCommentMap():Map<String, Array<CommentData>>
+  {
+    if (currentSongChartData.editorData == null) currentSongChartData.editorData = new SongChartEditorData();
+    var editorData:SongChartEditorData = currentSongChartData.editorData;
+
+    var byDifficulty:Null<Map<String, Array<CommentData>>> = editorData.difficultyComments;
+    if (byDifficulty == null)
+    {
+      byDifficulty = new Map<String, Array<CommentData>>();
+      editorData.difficultyComments = byDifficulty;
+    }
+    if (!byDifficulty.exists(selectedDifficulty)) byDifficulty.set(selectedDifficulty, []);
+
+    var shared:Null<Array<CommentData>> = editorData.comments;
+    if (shared != null && shared.length > 0)
+    {
+      byDifficulty.set(selectedDifficulty, byDifficulty.get(selectedDifficulty).concat(shared));
+      editorData.comments = [];
+    }
+    return byDifficulty;
   }
 
   /**
@@ -2503,6 +2776,31 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     return value;
   }
 
+  /**
+   * The alt instrumental being previewed from the metadata toolbox, or `null` when not previewing.
+   */
+  var altInstrumentalPreviewId:Null<String> = null;
+
+  /**
+   * How much later the chart plays with the previewed alt instrumental, in milliseconds.
+   */
+  var altInstrumentalPreviewOffsetMs:Float = 0;
+
+  /**
+   * The same as `altInstrumentalPreviewOffsetMs`, in beats.
+   */
+  var altInstrumentalPreviewOffsetBeats:Float = 0;
+
+  /**
+   * The variation and difficulty to go back to when the alt instrumental preview ends.
+   */
+  var altInstrumentalPreviewRestore:Null<{variation:String, difficulty:String}> = null;
+
+  /**
+   * The variation and difficulty the preview switched to, to tell if something else switched away during it.
+   */
+  var altInstrumentalPreviewShown:Null<{variation:String, difficulty:String}> = null;
+
   var currentVocalOffsetPlayer(get, set):Float;
 
   function get_currentVocalOffsetPlayer():Float
@@ -2734,6 +3032,11 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   var menubarItemFlipNotes:MenuItem;
 
   /**
+   * The `Edit -> Accept all Comments` menu item.
+   */
+  var menubarItemAcceptAllComments:MenuItem;
+
+  /**
    * The `Edit -> Mirror Notes -> X Axis` menu item.
    */
   var menubarItemMirrorX:MenuItem;
@@ -2793,18 +3096,18 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
    */
   var menuBarItemNoteSnapIncrease:MenuItem;
 
-
   /**
    * The `View -> Downscroll` menu item.
    */
   var menubarItemDownscroll:MenuCheckBox;
 
-
   /**
    * The `View -> Waveforms` menu item.
    */
   var menubarItemViewWaveforms:MenuCheckBox;
+
   var menubarItemViewDifficultyHeatmap:MenuCheckBox;
+  var menubarItemViewPreviewReflections:MenuCheckBox;
   var menubarItemViewPlayerView:MenuCheckBox;
 
   /**
@@ -2841,7 +3144,6 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
    * The `Preferences -> Audio -> Metronome Volume` slider.
    */
   var preferencesVolumeMetronome:Slider;
-
 
   /**
    * The `Preferences -> Audio -> Player Hitsound Volume` label.
@@ -2922,6 +3224,11 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
    * The label by the playbar telling the current step
    */
   var playbarStepNum:Label;
+
+  /**
+   * The label by the playbar telling the amount of selected notes and events.
+   */
+  var playbarSelectedNotes:Label;
 
   /**
    * The label by the playbar telling the song time remaining.
@@ -3036,7 +3343,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   /**
    * A bar right of the event column showing how long the event being edited lasts.
    */
-  var gridEventDurationBar:Null<FunkinSprite> = null;
+  var gridEventDurationBar:Null<FlxSprite> = null;
 
   /**
    * How long the event being edited lasts, in beats, next to `gridEventDurationBar`.
@@ -3056,6 +3363,10 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
   var gridGhostPlayhead:FlxSpriteGroup = new FlxSpriteGroup();
   var gridGhostPlayheadText:Null<flixel.text.FlxText> = null;
+  var gridGhostPlayheadOpponentPart:Null<flixel.FlxSprite> = null;
+  var gridGhostPlayheadEventPart:Null<flixel.FlxSprite> = null;
+  var gridGhostPlayheadOpponent:FlxSpriteGroup = new FlxSpriteGroup();
+  var gridGhostPlayheadOpponentText:Null<flixel.text.FlxText> = null;
 
   /**
    * A sprite used to indicate the note that will be placed on click.
@@ -3158,6 +3469,16 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
    * The sprite group containing the comment pins.
    */
   var renderedPins:FlxTypedSpriteGroup<ChartEditorCommentPinSprite> = new FlxTypedSpriteGroup<ChartEditorCommentPinSprite>();
+
+  /**
+   * The comment being typed in.
+   */
+  var pinnedComment:Null<CommentData> = null;
+
+  /**
+   * The lane right of the grid that previews the patterns written in comments.
+   */
+  var patternPreview:Null<funkin.ui.debug.charting.components.comments.ChartEditorPatternPreview> = null;
 
   // ==============================
 
@@ -3577,12 +3898,6 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     songChartData = new Map<String, SongChartData>();
   }
 
-  /**
-   * Builds and displays the background sprite.
-   */
-  /**
-   * Leaving the editor: the next state is built at the game's normal size.
-   */
   function restoreScaleMode():Void
   {
     FlxG.signals.preStateSwitch.remove(restoreScaleMode);
@@ -3620,7 +3935,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     gridTiledSprite.x = gridX;
     gridPlayhead.x = gridX;
     gridGhostPlayhead.x = gridX;
-    playheadPositionInPixels = playheadPositionInPixels;
+    gridGhostPlayheadOpponent.x = gridX;
 
     if (measureTicks != null) measureTicks.x = gridX - GRID_SIZE;
 
@@ -3639,6 +3954,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
         if (buttonSelectEvent != null) buttonSelectEvent.x = buttonSelectPlayer.x + buttonSelectPlayer.width;
       }
     }
+    updateSelectButtonsY();
 
     if (notePreview != null) notePreview.x = ChartEditorLayoutHandler.notePreviewXPos();
     if (notePreviewPlayhead != null && notePreview != null) notePreviewPlayhead.x = notePreview.x;
@@ -3649,6 +3965,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
       playbarHeadLayout.width = FlxG.width;
       playbarHeadLayout.playbarHead.width = FlxG.width;
     }
+    if (playbarMixer != null) playbarMixer.reposition();
     gridLinesDirty = true;
 
     if (notePreview != null)
@@ -3660,6 +3977,13 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     noteDisplayDirty = true;
     commentDisplayDirty = true;
     waveformsDirty = true;
+
+    // bottom
+    if (isViewDownscroll)
+    {
+      refreshGridPosition();
+      playheadPositionInPixels = playheadPositionInPixels;
+    }
   }
 
   /**
@@ -3705,6 +4029,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     super.update(elapsed);
 
     haxeUIFocusedValid = false;
+    solidUnderCursorValid = false;
 
     if (criticalFailure) return;
 
@@ -3715,6 +4040,14 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     }
 
     this.centerChartMenubar();
+
+    if (funkin.ui.debug.charting.toolboxes.ChartEditorShortcutsToolbox.handleBack(this))
+    {
+      handlePostUpdate();
+      return;
+    }
+
+    var previewInputUsed:Bool = ChartEditorMetadataToolbox.handleAltInstrumentalPreview(this);
 
     // These ones happen even if the modal dialog is open.
     this.handleMusicPlayback(elapsed);
@@ -3737,19 +4070,23 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
     #if FEATURE_TOUCH_CONTROLS
     var touchBlocked = this.handleTouchShortcuts(elapsed);
-    if (!touchBlocked)
+    if (!previewInputUsed && !touchBlocked)
+    #else
+    if (!previewInputUsed)
     #end
     {
-      if (!this.handleGridDoubleClicks())
-      {
-        this.handleCursor();
-        this.handleSelectables();
-      }
+      this.handleCursor();
+      this.handleGridDoubleClicks();
+      this.handleSelectables();
     }
+    removeNotesUnderMoved();
 
-    this.handleListKeybinds();
-    this.handleUndoRedoKeybinds();
-    if (!(isHaxeUIFocused || isCursorOverHaxeUI))
+    if (!previewInputUsed)
+    {
+      this.handleListKeybinds();
+      this.handleUndoRedoKeybinds();
+    }
+    if (!(isHaxeUIFocused || isCursorOverHaxeUI || previewInputUsed))
     {
       this.handleSnap();
       this.handlePlayhead();
@@ -3780,6 +4117,38 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     #end
 
     handlePostUpdate();
+  }
+
+  function removeNotesUnderMoved():Void
+  {
+    if (pendingMovedNotes.length == 0) return;
+    if (pendingMovedCheckedSelection == currentNoteSelection && pendingMovedCheckedRevision == chartRevision) return;
+    pendingMovedCheckedSelection = currentNoteSelection;
+    pendingMovedCheckedRevision = chartRevision;
+
+    var inChart:haxe.ds.ObjectMap<SongNoteData, Bool> = new haxe.ds.ObjectMap();
+    for (note in currentSongChartNoteData) inChart.set(note, true);
+    var selected:haxe.ds.ObjectMap<SongNoteData, Bool> = new haxe.ds.ObjectMap();
+    for (note in currentNoteSelection) selected.set(note, true);
+
+    pendingMovedNotes = pendingMovedNotes.filter(note -> inChart.exists(note));
+    var deselected:Array<SongNoteData> = pendingMovedNotes.filter(note -> !selected.exists(note));
+    if (deselected.length == 0) return;
+    pendingMovedNotes = pendingMovedNotes.filter(note -> selected.exists(note));
+
+    var movedSet:haxe.ds.ObjectMap<SongNoteData, Bool> = new haxe.ds.ObjectMap();
+    for (note in deselected) movedSet.set(note, true);
+    var others:Array<SongNoteData> = currentSongChartNoteData.filter(note -> !movedSet.exists(note));
+
+    // The moved notes are kept, otheres are removed if they are under the moved notes.
+    var kept:Array<SongNoteData> = deselected.copy();
+    var under:Array<SongNoteData> = [];
+    SongNoteDataUtils.concatOverwrite(others, kept, under, stackedNoteThreshold);
+    var removed:Array<SongNoteData> = under.concat(deselected.filter(note -> !kept.contains(note)));
+    removed = removed.filter(note -> !selected.exists(note));
+    if (removed.length == 0) return;
+
+    performCommand(new RemoveNotesUnderMovedCommand(deselected, removed));
   }
 
   /**
@@ -3833,14 +4202,6 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   {
     // dispatchEvent gets called here.
     if (!super.beatHit()) return false;
-
-    if (metronomeVolume > 0.0 && !metronomeMuted && !isPlaytesting && ((audioInstTrack != null && audioInstTrack.isPlaying) || audioVocalTrackGroup.playing))
-    {
-      var currentMeasureTime:Float = Conductor.instance.getMeasureTimeInMs(Conductor.instance.currentMeasure);
-      var currentStepTime:Float = Conductor.instance.getStepTimeInMs(Conductor.instance.currentStep);
-      final msTreshold:Float = 10.0;
-      this.playMetronomeTick(currentMeasureTime >= currentStepTime - msTreshold && currentMeasureTime <= currentStepTime + msTreshold);
-    }
 
     // Show the mouse cursor.
     // Just throwing this somewhere convenient and infrequently called because sometimes Flixel's debug thing hides the cursor.
@@ -3935,7 +4296,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
    */
   var lastGridClickTime:Float = 0;
 
-  var lastGridClickTarget:Dynamic = null;
+  var lastGridClickTarget:Null<Dynamic> = null;
 
   static final DOUBLE_CLICK_SECONDS:Float = 0.35;
 
@@ -3964,11 +4325,70 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     @:privateAccess
     ChartEditorNoteSprite.noteFrameCollection = null;
     @:privateAccess
+    var eventFrames:Null<flixel.graphics.frames.FlxFramesCollection> = ChartEditorEventSprite.eventFrames;
+    if (eventFrames != null)
+    {
+      for (frame in eventFrames.frames)
+      {
+        if (frame?.parent != null) frame.parent.persist = false;
+      }
+    }
+    @:privateAccess
     ChartEditorEventSprite.eventFrames = null;
 
+    ChartEditorPlaytestHandler.cleanup(this);
+    ChartEditorSelectableItems.lastCopied = null;
+
+    this.clearDropHandlers();
     activeToolboxes.clear();
 
     criticalFailure = true;
+  }
+
+  /**
+   * Called when the Chart Editor intercepts a crash, to save a backup of the chart.
+   * Registered in `ChartEditorAutoSaveHandler`.
+   *
+   * @param message The error message for the crash.
+   */
+  public function onWindowCrash(message:String):Void
+  {
+    // Callbacks MUST be placed in ChartEditorState, rather than a static extension,
+    // otherwise Haxe won't let you unregister them!
+
+    trace('Chart editor intercepted crash:');
+    trace('${message}');
+
+    trace('Should save chart? ${this.saveDataDirty}');
+
+    var needsAutoSave:Bool = this.saveDataDirty;
+
+    this.writePreferences(needsAutoSave);
+
+    if (needsAutoSave)
+    {
+      this.exportCurrentChartToFNFC(true, null);
+    }
+  }
+
+  /**
+   * Called when the window was closed, to save a backup of the chart.
+   *
+   * @param exitCode The exit code of the window. We use `-1` when calling the function due to a game crash.
+   */
+  public function onWindowClose(exitCode:Int):Void
+  {
+    trace('Window exited with exit code: $exitCode');
+    trace('Should save chart? ${this.saveDataDirty}');
+
+    var needsAutoSave:Bool = this.saveDataDirty;
+
+    this.writePreferences(needsAutoSave);
+
+    if (needsAutoSave)
+    {
+      this.exportCurrentChartToFNFC(true, null);
+    }
   }
 
   @:nullSafety(Off)
@@ -4023,17 +4443,12 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   function applyPreferenceVolumes():Void
   {
     metronomeVolume = preferencesVolumeMetronome.pos / 100.0;
-    preferencesLabelVolumeMetronome.text = 'Metronome - ${Math.round(preferencesVolumeMetronome.pos)}%';
     hitsoundVolumePlayer = preferencesVolumeHitsoundPlayer.pos / 100.0;
-    preferencesLabelVolumeHitsoundPlayer.text = 'Player - ${Math.round(preferencesVolumeHitsoundPlayer.pos)}%';
     hitsoundVolumeOpponent = preferencesVolumeHitsoundOpponent.pos / 100.0;
-    preferencesLabelVolumeHitsoundOpponent.text = 'Opponent - ${Math.round(preferencesVolumeHitsoundOpponent.pos)}%';
     if (audioInstTrack != null) audioInstTrack.volume = preferencesVolumeInstrumental.pos / 100.0;
-    preferencesLabelVolumeInstrumental.text = 'Instrumental - ${Math.round(preferencesVolumeInstrumental.pos)}%';
     audioVocalTrackGroup.playerVolume = preferencesVolumeVocalsPlayer.pos / 100.0;
-    preferencesLabelVolumeVocalsPlayer.text = 'Player - ${Math.round(preferencesVolumeVocalsPlayer.pos)}%';
     audioVocalTrackGroup.opponentVolume = preferencesVolumeVocalsOpponent.pos / 100.0;
-    preferencesLabelVolumeVocalsOpponent.text = 'Opponent - ${Math.round(preferencesVolumeVocalsOpponent.pos)}%';
+    refreshVolumeLabels();
   }
 
   function handleQuickWatch():Void
@@ -4069,7 +4484,6 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
    * PLAYTEST FUNCTIONS
    */
   // ====================
-
   /**
    * COMMAND FUNCTIONS
    */
@@ -4088,6 +4502,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     if (command.shouldAddToHistory(this))
     {
       undoHistory.push(command);
+      if (undoHistory.length > MAX_UNDO_HISTORY) undoHistory.splice(0, undoHistory.length - MAX_UNDO_HISTORY);
       commandHistoryDirty = true;
     }
     if (purgeRedoStack) redoHistory = [];
@@ -4145,7 +4560,6 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
    * GRAPHICS FUNCTIONS
    */
   // ====================
-
   /**
    * AUDIO FUNCTIONS
    */
@@ -4177,17 +4591,14 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   var eventChainFollowers:haxe.ds.ObjectMap<SongEventData, Bool> = new haxe.ds.ObjectMap();
 
   var eventChainRest:haxe.ds.ObjectMap<SongEventData, Array<SongEventData>> = new haxe.ds.ObjectMap();
-
   /**
    * SCROLLING FUNCTIONS
    */
   // ====================
-
   /**
    * HAXEUI FUNCTIONS
    */
   // ==================
-
   /**
    * STATIC FUNCTIONS
    */
@@ -4206,11 +4617,9 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   var stackedNotesRevision:Int = -1;
   var stackedNotesSource:Null<Array<SongNoteData>> = null;
   var stackedNotesThreshold:Float = -1;
-
   var longestHoldRevision:Int = -1;
   var longestHoldSource:Null<Array<SongNoteData>> = null;
   var longestHoldMs:Float = 0;
-
   var _currentEvents = null;
   var _allowedEvents = null;
   var _eventTarget:Null<CharacterPlayer> = null;
@@ -4224,13 +4633,9 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
   function set_playerVocalsMuted(value:Bool):Bool
   {
-    var wasMuted:Bool = playerVocalsMuted;
     playerVocalsMuted = value;
-    if (wasMuted && !value)
-    {
-      restoreAudioVolume(audioVocalTrackGroup.playerVolume, preferencesVolumeVocalsPlayer, preferencesLabelVolumeVocalsPlayer, 'Player', () -> audioVocalTrackGroup.playerVolume = 1.0);
-    }
     this.applyVocalMutes();
+    refreshVolumeLabels();
     return playerVocalsMuted;
   }
 
@@ -4241,13 +4646,9 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
   function set_opponentVocalsMuted(value:Bool):Bool
   {
-    var wasMuted:Bool = opponentVocalsMuted;
     opponentVocalsMuted = value;
-    if (wasMuted && !value)
-    {
-      restoreAudioVolume(audioVocalTrackGroup.opponentVolume, preferencesVolumeVocalsOpponent, preferencesLabelVolumeVocalsOpponent, 'Opponent', () -> audioVocalTrackGroup.opponentVolume = 1.0);
-    }
     this.applyVocalMutes();
+    refreshVolumeLabels();
     return opponentVocalsMuted;
   }
 
@@ -4258,16 +4659,9 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
   function set_instrumentalMuted(value:Bool):Bool
   {
-    var wasMuted:Bool = instrumentalMuted;
     instrumentalMuted = value;
-    if (wasMuted && !value)
-    {
-      restoreAudioVolume(preferencesVolumeInstrumental.value / 100.0, preferencesVolumeInstrumental, preferencesLabelVolumeInstrumental, 'Instrumental', () ->
-      {
-        if (audioInstTrack != null) audioInstTrack.volume = 1.0;
-      });
-    }
     if (audioInstTrack != null) audioInstTrack.muted = instrumentalMuted;
+    refreshVolumeLabels();
     return instrumentalMuted;
   }
 
@@ -4321,6 +4715,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     ChartEditorScaleMode.restore();
     ChartEditorCommandPalette.instance?.close();
     funkin.util.plugins.VolumePlugin.ignoreWithControl = false;
+    ChartEditorPlaytestHandler.clearPlaytestListener(this);
     super.destroy();
 
     performCleanup();
@@ -4329,6 +4724,17 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     this.cleanupAutoSave();
 
     this.closeExistingMenu();
+
+    ChartEditorDialogHandler.clearDropHandlers(this);
+    ChartEditorSelectableItems.lastCopied = null;
+    audioInstTrackData.clear();
+    audioVocalTrackData.clear();
+    audioWaveformDataCache.clear();
+    waveformLoadsPending = [];
+    undoHistory = [];
+    redoHistory = [];
+    instrumentalWaveform = null;
+    instrumentalWaveformTrack = null;
 
     // Hide the mouse cursor on other states.
     Cursor.hide();
@@ -4457,11 +4863,18 @@ enum abstract ChartEditorLiveInputStyle(String)
    * WASD to place notes on opponent's side, Arrow keys to place notes on player's side.
    */
   public var WASDKeys;
+
+  /**
+   * 1/2/3/4 to place notes on player's side, Shift+1/2/3/4 to place notes on opponent's side.
+   */
+  public var NumberKeysCondensed;
+
+  /**
+   * WASD to place notes on player's side, Shift+WASD to place notes on opponent's side.
+   */
+  public var WASDKeysCondensed;
 }
 
-/**
- * Available waveform positions for the chart editor state.
- */
 /**
  * A finished waveform filter job.
  */
@@ -4475,6 +4888,24 @@ typedef WaveformFilterResult =
   #if FEATURE_CHART_EDITOR
   var waveform:ChartEditorWaveformSprite;
   #end
+  var data:Null<funkin.audio.waveform.WaveformData>;
+}
+
+/**
+ * A finished job building the base waveform of a track.
+ */
+typedef WaveformLoadResult =
+{
+  /**
+   * The key the waveform is stored under in `audioWaveformDataCache`.
+   */
+  var cacheKey:String;
+
+  /**
+   * The audio bytes the waveform was built from, to check the track wasn't replaced in the meantime.
+   */
+  var bytes:haxe.io.Bytes;
+
   var data:Null<funkin.audio.waveform.WaveformData>;
 }
 

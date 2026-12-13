@@ -75,7 +75,7 @@ class ChartEditorNoteSprite extends FlxSprite
   /**
    * An indicator if the note is a note kind different than Default ("").
    */
-  public var kindIndicator:FlxText = new haxe.ui.backend.flixel.HiResFlxText(5, 5, 100, '*', 16);
+  public var kindIndicator:Null<FlxText> = null;
 
   /**
    * The kind the indicator was last drawn for.
@@ -115,8 +115,25 @@ class ChartEditorNoteSprite extends FlxSprite
     {
       addNoteStyleAnimations(fetchNoteStyle(entry));
     }
+  }
 
-    kindIndicator.setFormat(funkin.assets.Paths.font('ui/fonts/VCR OSD Mono'), 24, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+  function getKindIndicator():FlxText
+  {
+    var text:Null<FlxText> = kindIndicator;
+    if (text != null) return text;
+    text = new haxe.ui.backend.flixel.HiResFlxText(5, 5, 100, '*', 16);
+    text.setFormat(funkin.assets.Paths.font('ui/fonts/VCR OSD Mono'), 24, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+    kindIndicator = text;
+    indicatorKind = '';
+    return text;
+  }
+
+  override public function destroy():Void
+  {
+    kindIndicator?.destroy();
+    kindIndicator = null;
+    ToolTipManager.instance.unregisterTooltipRegion(this.tooltip);
+    super.destroy();
   }
 
   static var noteFrameCollection:Null<FlxFramesCollection> = null;
@@ -195,6 +212,9 @@ class ChartEditorNoteSprite extends FlxSprite
 
     this.visible = true;
 
+    flixel.tweens.FlxTween.globalManager.cancelTweensOf(this);
+    flixel.tweens.FlxTween.globalManager.cancelTweensOf(this.scale);
+
     // Update the animation to match the note data.
     // Animation is updated first so size is correct before updating position.
     playNoteAnimation();
@@ -220,7 +240,7 @@ class ChartEditorNoteSprite extends FlxSprite
     var overrideStep:Null<Float> = overrideStepTime;
     var stepTime:Float = (overrideStep != null) ? overrideStep : noteData.getStepTime();
     var posY:Float = (overrideStep != null) ? ChartEditorTimeScale.stepToPixels(overrideStep) : ChartEditorTimeScale.timeToPixels(noteData.time, stepTime);
-    if (stepTime >= 0) this.y = posY - ChartEditorState.GRID_SIZE / 2;
+    if (stepTime >= 0) this.y = posY * ChartEditorTimeScale.VIEW_DIRECTION - ChartEditorState.GRID_SIZE / 2;
 
     if (origin != null)
     {
@@ -247,6 +267,7 @@ class ChartEditorNoteSprite extends FlxSprite
     if ((this.noteData?.kind ?? '').length == 0) return; // Do not render the note kind indicator if the note kind is default.
 
     var kind:String = this.noteData?.kind ?? '';
+    var kindIndicator:FlxText = getKindIndicator();
     if (kind != indicatorKind)
     {
       indicatorKind = kind;
@@ -267,17 +288,13 @@ class ChartEditorNoteSprite extends FlxSprite
 
   function setIndicatorTint(red:Float, green:Float, blue:Float, alpha:Float):Void
   {
-    var transform = kindIndicator.colorTransform;
+    var indicator:Null<FlxText> = kindIndicator;
+    if (indicator == null) return;
+    var transform = indicator.colorTransform;
     transform.redMultiplier = red;
     transform.greenMultiplier = green;
     transform.blueMultiplier = blue;
     transform.alphaMultiplier = alpha;
-  }
-
-  override public function destroy():Void
-  {
-    ToolTipManager.instance.unregisterTooltipRegion(this.tooltip);
-    super.destroy();
   }
 
   function get_noteStyle():Null<String>
@@ -322,6 +339,10 @@ class ChartEditorNoteSprite extends FlxSprite
 
     var bruhStyle:NoteStyle = fetchNoteStyle(this.noteStyle);
     this.antialiasing = !bruhStyle._data?.assets?.note?.isPixel ?? true;
+
+    var rgbDirection:Int = (overrideData != null ? overrideData : this.noteData.data) % 4;
+    this.angle = bruhStyle.isRgb() ? funkin.play.notes.NoteRgb.angleFor(rgbDirection) : 0;
+    this.shader = bruhStyle.isRgb() ? funkin.play.notes.NoteRgb.shaderFor(rgbDirection, bruhStyle) : null;
   }
 
   /**
@@ -342,12 +363,13 @@ class ChartEditorNoteSprite extends FlxSprite
    * Return whether a note, if placed in the scene, would be visible.
    * This function should be made HYPER EFFICIENT because it's called a lot.
    */
-  public static function wouldNoteBeVisible(viewAreaBottom:Float, viewAreaTop:Float, noteData:SongNoteData, ?origin:FlxObject):Bool
+  public static function wouldNoteBeVisible(viewAreaBottom:Float, viewAreaTop:Float, noteData:SongNoteData, ?origin:FlxObject, ?state:ChartEditorState):Bool
   {
     var noteHeight:Float = ChartEditorState.GRID_SIZE;
     var stepTime:Float = inline noteData.getStepTime();
-    var notePosY:Float = ChartEditorTimeScale.timeToPixels(noteData.time, stepTime) - noteHeight / 2;
+    var notePosY:Float = ChartEditorTimeScale.timeToPixels(noteData.time, stepTime) * ChartEditorTimeScale.VIEW_DIRECTION - noteHeight / 2;
     if (origin != null) notePosY += origin.y;
+    if (state != null && origin != null) notePosY = state.transformChartY(notePosY, noteHeight);
 
     // True if the note is above the view area.
     var aboveViewArea = (notePosY + noteHeight < viewAreaTop);

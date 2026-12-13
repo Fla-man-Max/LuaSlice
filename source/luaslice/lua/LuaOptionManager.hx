@@ -220,7 +220,7 @@ class LuaOptionManager
   function isReservedPageId(pageId:String):Bool
   {
     var key = pageId.toLowerCase();
-    return key == 'options' || key == 'controls' || key == 'preferences' || key == 'offsets' || key == 'savedata' || key == 'colors' || key == 'mods';
+    return key == 'options' || key == 'controls' || key == 'preferences' || key == 'gameplay' || key == 'visuals' || key == 'performance' || key == 'arrows' || key == 'offsets' || key == 'savedata' || key == 'colors' || key == 'mods';
   }
   function getOptionsObject():Dynamic
   {

@@ -25,7 +25,7 @@ class EnumPreferenceItem<T> extends TextMenuItem
 
   var index = 0;
 
-  public function new(x:Float, y:Float, name:String, map:Map<String, T>, defaultKey:String, ?callback:String->T->Void)
+  public function new(x:Float, y:Float, name:String, map:Map<String, T>, defaultKey:String, ?callback:String->T->Void, ?order:Array<String>)
   {
     super(x, y, name, function()
     {
@@ -39,8 +39,9 @@ class EnumPreferenceItem<T> extends TextMenuItem
     this.currentKey = defaultKey;
     this.onChangeCallback = callback;
 
+    var orderedKeys:Array<String> = order != null ? [for (key in order) if (map.exists(key)) key] : [for (key in map.keys()) key];
     var i:Int = 0;
-    for (key in map.keys())
+    for (key in orderedKeys)
     {
       this.keys.push(key);
       if (this.currentKey == key) index = i;

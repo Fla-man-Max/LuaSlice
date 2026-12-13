@@ -7,6 +7,9 @@ local saveVerified = false
 privateValue = 'root'
 
 function onCreate()
+    for _, script in ipairs(getRunningScripts()) do
+        assert(not string.match(script, '%.lua$'), 'Psych adapter loaded an ordinary LuaSlice script: ' .. script)
+    end
     setPropertyFromClass('funkin.Preferences', 'autoPause', false)
     setPropertyFromClass('flixel.FlxG', 'autoPause', false)
     setProperty('isPracticeMode', true)
@@ -31,7 +34,7 @@ function onCreatePost()
     assert(privateValue == 'root')
     if luaSliceVersion ~= nil then
         addHaxeLibrary('PsychLuaScript', 'funkin.modding.psychlua')
-        runHaxeCode([[
+        assert(runHaxeCode([[
             var probe = new PsychLuaScript(game.psychLua, 'lifecycle-probe.luap', testModRoot);
             probe.register('disposeDuringCallback', function() {
                 probe.destroy();
@@ -49,7 +52,8 @@ function onCreatePost()
             conversion.register('roundTrip', function(value) { return value; });
             if (!conversion.execute('local cycle = {}; cycle.self = cycle; local ok = pcall(function() roundTrip(cycle) end); assert(not ok); assert(roundTrip({42})[1] == 42)', 'conversion-recovery')) throw 'Native conversion stack recovery failed';
             conversion.destroy();
-        ]], {testModRoot = modFolder})
+            return true;
+        ]], {testModRoot = modFolder}), 'Native Lua lifecycle and conversion probes failed')
         debugPrint('PSYCH_LIFECYCLE_SAFE_OK')
         addHaxeLibrary('Strumline', 'funkin.play.notes')
         addHaxeLibrary('NoteKind', 'funkin.play.notes.notekind')

@@ -22,6 +22,11 @@ class ChartEditorTouchGesture
 
   public function new() {}
 
+  public static function normalizeDragDistance(value:Float):Float
+  {
+    return Math.isFinite(value) ? Math.round(Math.max(4, Math.min(32, value))) : 12;
+  }
+
   public static function normalizeDuration(value:Float):Float
   {
     if (!Math.isFinite(value)) return 1.5;
@@ -37,7 +42,7 @@ class ChartEditorTouchGesture
   }
 
   public function step(id:Null<Int>, justPressed:Bool, x:Float, y:Float, count:Int, elapsed:Float, eligible:Bool,
-      duration:Float):ChartTouchAction
+      duration:Float, dragDistance:Float = 12):ChartTouchAction
   {
     if (tapRelease)
     {
@@ -90,7 +95,8 @@ class ChartEditorTouchGesture
 
     var dx = x - startX;
     var dy = y - startY;
-    if (dx * dx + dy * dy > 144)
+    final distance = normalizeDragDistance(dragDistance);
+    if (dx * dx + dy * dy > distance * distance)
     {
       phase = Drag;
       return Press;

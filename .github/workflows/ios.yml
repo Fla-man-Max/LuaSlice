@@ -1,0 +1,51 @@
+name: iOS build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: krdlab/setup-haxe@v1
+        with:
+          haxe-version: 4.3.7
+
+      - name: Install libraries
+        run: |
+          haxelib newrepo
+          haxelib install hmm 3.1.0 --always --quiet
+          haxelib run hmm install
+          find .haxelib -mindepth 3 -maxdepth 3 -name .git -type d | while read -r g; do git -C "${g%/.git}" submodule update --init --recursive; done
+
+      - name: Apply library fixes
+        run: |
+          perl -0pi -e 's/^(\s*)renderScale\.value\[0\] = (flixel\.FlxG\.stage\.stageWidth \/ flixel\.FlxG\.width;)/$1if (renderScale != null && renderScale.value != null) renderScale.value[0] = $2/m' .haxelib/flixel/git/flixel/graphics/tile/FlxGraphicsShader.hx
+          perl -0pi -e 's/var length:Int = pixels\.length;\n(\s*)var newPixels = Bytes\.alloc\(length\);/var length:Int = Std.int(Math.min(pixels.length, w * h * 4));\n$1var newPixels = Bytes.alloc(w * h * 4);\n$1newPixels.fill(0, w * h * 4, 0);/' .haxelib/haxeui-flixel/git/haxe/ui/backend/ComponentGraphicsImpl.hx
+          grep -q "renderScale != null" .haxelib/flixel/git/flixel/graphics/tile/FlxGraphicsShader.hx
+          grep -q "Bytes.alloc(w \* h \* 4)" .haxelib/haxeui-flixel/git/haxe/ui/backend/ComponentGraphicsImpl.hx
+
+      - name: Build tools
+        run: |
+          (cd .haxelib/hxcpp/git/tools/hxcpp && haxe compile.hxml)
+          haxelib run lime rebuild mac -release
+          haxelib run lime rebuild ios -release
+
+      - name: Build game
+        run: haxelib run lime build ios -release -nosign
+
+      - name: Make IPA
+        run: |
+          app=$(find export/release/ios -type d -name "*.app" -path "*iphoneos*" | head -n 1)
+          test -n "$app"
+          mkdir -p ipa/Payload
+          cp -R "$app" ipa/Payload/
+          (cd ipa && zip -qry ../LuaSlice-iOS-unsigned.ipa Payload)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LuaSlice-iOS-unsigned
+          path: LuaSlice-iOS-unsigned.ipa

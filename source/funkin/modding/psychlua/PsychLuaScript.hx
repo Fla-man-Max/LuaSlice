@@ -20,6 +20,7 @@ private final class PsychLuaScriptImpl
   static var nextId:Int = 0;
   static final instances:Map<Int, PsychLuaScript> = [];
   final callbacks:Map<String, Dynamic> = [];
+  final callbackBindings:Map<String, Array<{callback:Dynamic, previous:Dynamic, previousRef:Int, installedRef:Int, source:Null<PsychLuaHScript>, global:Bool}>> = [];
   public final id:Int;
   public final path:String;
   public final root:String;
@@ -60,13 +61,14 @@ private final class PsychLuaScriptImpl
     if (!execute("function __psychWrap(fn) return function(...) local ok, value = fn(...) if not ok then error(value, 2) end return value end end; function __psychTraceback(message) return debug.traceback(tostring(message), 2) end; unpack = unpack or table.unpack; math.atan2 = math.atan2 or function(y, x) return math.atan(y, x) end", '@bridge'))
       throw 'Could not initialize Psych Lua bridge';
     PsychLuaAPI.register(this);
+    host.installGlobalCallbacks(this);
     set('Function_Continue', CONTINUE);
     set('Function_Stop', STOP);
     set('Function_StopLua', STOP_LUA);
     set('Function_StopAll', STOP_ALL);
     set('Function_StopHScript', STOP_HSCRIPT);
     set('version', '1.0.4');
-    set('vSliceVersion', '0.8.6');
+    set('vSliceVersion', lime.app.Application.current.meta.get('version'));
     set('luaSliceVersion', funkin.util.Constants.LUASLICE_VERSION);
     set('scriptName', path);
     set('modFolder', root);
@@ -98,6 +100,90 @@ private final class PsychLuaScriptImpl
       throw error;
     }
     Lua.settop(lua, top);
+  }
+
+  public function hasCallback(name:String):Bool return callbacks.exists(name);
+
+  public function registerGlobalCallback(name:String, callback:Dynamic):Void
+  {
+    registerOwnedCallback(name, callback, null, true);
+  }
+
+  public function removeGlobalCallback(name:String, expected:Dynamic):Void
+  {
+    if (closed || lua == null) return;
+    final bindings = callbackBindings.get(name);
+    if (bindings == null) return;
+    for (binding in bindings.copy()) if (binding.global && binding.callback == expected) removeBinding(name, binding);
+  }
+
+  public function registerOwnedCallback(name:String, callback:Dynamic, source:Null<PsychLuaHScript>, global:Bool = false):Void
+  {
+    if (closed || lua == null || source?.isDisposed == true) return;
+    var bindings = callbackBindings.get(name);
+    if (bindings == null) { bindings = []; callbackBindings.set(name, bindings); }
+    if (global) for (binding in bindings.copy()) if (binding.global) removeBinding(name, binding);
+    final previous = callbacks.get(name);
+    Lua.getglobal(lua, name);
+    final previousRef = LuaL.ref(lua, Lua.REGISTRYINDEX);
+    try register(name, callback)
+    catch (error:Dynamic) { LuaL.unref(lua, Lua.REGISTRYINDEX, previousRef); throw error; }
+    Lua.getglobal(lua, name);
+    bindings.push({callback: callback, previous: previous, previousRef: previousRef,
+      installedRef: LuaL.ref(lua, Lua.REGISTRYINDEX), source: source, global: global});
+    callbackBindings.set(name, bindings);
+  }
+
+  public function releaseHScriptCallbacks(source:PsychLuaHScript):Void
+  {
+    if (closed || lua == null) return;
+    for (name => bindings in callbackBindings)
+      for (binding in bindings.copy()) if (binding.source == source) removeBinding(name, binding);
+  }
+
+  function sameBinding(left:Int, right:Int):Bool
+  {
+    Lua.rawgeti(lua, Lua.REGISTRYINDEX, left);
+    Lua.rawgeti(lua, Lua.REGISTRYINDEX, right);
+    final same = Lua.rawequal(lua, -1, -2) != 0;
+    Lua.pop(lua, 2);
+    return same;
+  }
+
+  function removeBinding(name:String, binding:{callback:Dynamic, previous:Dynamic, previousRef:Int, installedRef:Int, source:Null<PsychLuaHScript>, global:Bool}):Void
+  {
+    final bindings = callbackBindings.get(name);
+    if (bindings == null) return;
+    final index = bindings.indexOf(binding);
+    if (index == -1) return;
+    if (index + 1 < bindings.length)
+    {
+      final next = bindings[index + 1];
+      if (sameBinding(next.previousRef, binding.installedRef))
+      {
+        LuaL.unref(lua, Lua.REGISTRYINDEX, next.previousRef);
+        Lua.rawgeti(lua, Lua.REGISTRYINDEX, binding.previousRef);
+        next.previousRef = LuaL.ref(lua, Lua.REGISTRYINDEX);
+      }
+      if (next.previous == binding.callback) next.previous = binding.previous;
+    }
+    Lua.getglobal(lua, name);
+    Lua.rawgeti(lua, Lua.REGISTRYINDEX, binding.installedRef);
+    final current = Lua.rawequal(lua, -1, -2) != 0;
+    Lua.pop(lua, 2);
+    if (current)
+    {
+      Lua.rawgeti(lua, Lua.REGISTRYINDEX, binding.previousRef);
+      Lua.setglobal(lua, name);
+    }
+    if (callbacks.get(name) == binding.callback)
+    {
+      if (binding.previous == null) callbacks.remove(name);
+      else callbacks.set(name, binding.previous);
+    }
+    bindings.splice(index, 1);
+    LuaL.unref(lua, Lua.REGISTRYINDEX, binding.previousRef);
+    LuaL.unref(lua, Lua.REGISTRYINDEX, binding.installedRef);
   }
 
   @:unreflective
@@ -279,6 +365,7 @@ private final class PsychLuaScriptImpl
     catch (error:Dynamic) report('cleanup', 'API cleanup failed: ' + Std.string(error));
     api = null;
     callbacks.clear();
+    callbackBindings.clear();
     instances.remove(id);
     Lua.close(lua);
     lua = null;

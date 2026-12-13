@@ -44,6 +44,7 @@ class MusicBeatState extends FlxTransitionableState implements IEventHandler
 
   #if FEATURE_LUA_SCRIPTS
   var classLuaScriptManager:Null<LuaScriptManager>;
+  var classLuaPostCreated:Bool = false;
   #end
 
   #if (FEATURE_SSCRIPT_SCRIPTS || FEATURE_NXSCRIPT_SCRIPTS)
@@ -71,15 +72,43 @@ class MusicBeatState extends FlxTransitionableState implements IEventHandler
     return _conductorInUse = value;
   }
 
+  public var smoothTransition:Bool = false;
+
   override function transitionIn():Void
   {
     default_trans_isTransitioning = hasTransIn;
     super.transitionIn();
+    if (!smoothTransition || !hasTransIn) return;
+    var zoom:Float = FlxG.camera.zoom;
+    FlxG.camera.zoom = zoom * 1.08;
+    FlxG.camera.alpha = 0;
+    flixel.tweens.FlxTween.tween(FlxG.camera, {zoom: zoom, alpha: 1}, 0.7, {ease: flixel.tweens.FlxEase.quartOut});
+    blurCamera(3, 0, 0.3, flixel.tweens.FlxEase.quartOut);
+  }
+
+  function blurCamera(from:Float, to:Float, duration:Float, ease:Float->Float):Void
+  {
+    if (Preferences.isLowQualityMinimal()) return;
+    var camera:flixel.FlxCamera = FlxG.camera;
+    var blur:openfl.filters.BlurFilter = new openfl.filters.BlurFilter(from, from, 2);
+    camera.filters = [blur];
+    flixel.tweens.FlxTween.num(from, to, duration, {
+      ease: ease,
+      onComplete: _ -> if (to == 0 && camera.filters != null && camera.filters.contains(blur)) camera.filters = null
+    }, value -> {
+      blur.blurX = value;
+      blur.blurY = value;
+    });
   }
 
   override function transitionOut(?onComplete:Void->Void):Void
   {
     default_trans_isTransitioning = hasTransOut;
+    if (smoothTransition && hasTransOut)
+    {
+      flixel.tweens.FlxTween.tween(FlxG.camera, {zoom: FlxG.camera.zoom * 1.06, alpha: 0}, transOut.duration, {ease: flixel.tweens.FlxEase.quartIn});
+      blurCamera(0, 3, 0.3, flixel.tweens.FlxEase.quartIn);
+    }
     super.transitionOut(onComplete);
   }
 
@@ -214,7 +243,7 @@ class MusicBeatState extends FlxTransitionableState implements IEventHandler
 
     #if FEATURE_LUA_SCRIPTS
     classLuaScriptManager = LuaScriptManager.loadClassScriptsForState(this);
-    classLuaScriptManager?.callHook('onCreate', []);
+    classLuaScriptManager?.stateCreated(this);
     #end
 
     createWatermarkText();
@@ -285,6 +314,11 @@ class MusicBeatState extends FlxTransitionableState implements IEventHandler
     super.update(elapsed);
 
     #if FEATURE_LUA_SCRIPTS
+    if (!classLuaPostCreated)
+    {
+      classLuaPostCreated = true;
+      classLuaScriptManager?.statePostCreated(this);
+    }
     classLuaScriptManager?.callHook('onUpdate', [elapsed]);
     #end
 
@@ -447,15 +481,6 @@ class MusicBeatState extends FlxTransitionableState implements IEventHandler
     return true;
   }
 
-  /**
-   * Refreshes the state, by redoing the render order of all sprites.
-   * It does this based on the `zIndex` of each prop.
-   */
-  public function refresh():Void
-  {
-    sort(SortUtil.byZIndex, FlxSort.ASCENDING);
-  }
-
   @:nullSafety(Off)
   override function startOutro(onComplete:() -> Void):Void
   {
@@ -469,7 +494,6 @@ class MusicBeatState extends FlxTransitionableState implements IEventHandler
       return;
     }
 
-    FunkinSound.stopAllAudio();
     onComplete();
     event.finish();
   }

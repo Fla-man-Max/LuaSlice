@@ -131,7 +131,7 @@ class StageEditorObjectAnimsToolbox extends StageEditorDefaultToolbox
   var previousFrames:Array<String> = [];
   var previousAnims:Array<String> = [];
 
-  override public function refresh()
+  override public function refreshToolbox()
   {
     linkedObj = stageEditorState.selectedSprite;
 

@@ -22,7 +22,7 @@ class SharedPropertiesContainer extends BaseEventContainer
   /**
    * Which fields the current controls were built for, so the same set is not built twice.
    */
-  var builtKey:String = '';
+  var builtKey:Null<String> = null;
 
   var fields:Array<SongEventSchemaField> = [];
   var controls:Array<Component> = [];
@@ -86,18 +86,17 @@ class SharedPropertiesContainer extends BaseEventContainer
       if (!sharedByAll) continue;
       if (keys != null && !keys.keys().hasNext()) continue;
 
-      result.push(
-        {
-          name: candidate.name,
-          title: candidate.title,
-          type: candidate.type,
-          keys: keys,
-          min: candidate.min,
-          max: candidate.max,
-          step: candidate.step,
-          units: candidate.units,
-          defaultValue: candidate.defaultValue
-        });
+      result.push({
+        name: candidate.name,
+        title: candidate.title,
+        type: candidate.type,
+        keys: keys,
+        min: candidate.min,
+        max: candidate.max,
+        step: candidate.step,
+        units: candidate.units,
+        defaultValue: candidate.defaultValue
+      });
     }
     return result;
   }
@@ -117,12 +116,16 @@ class SharedPropertiesContainer extends BaseEventContainer
     controls = [];
     loadedNumbers.clear();
     loadedTexts.clear();
+    loadedBools.clear();
     checkboxLabels.clear();
+    formulaFields = [];
+    formulaSteppers = [];
+    typedFields = [];
 
     if (fields.length == 0)
     {
       emptyLabel = new Label();
-      emptyLabel.text = 'The selected events have no properties in common.';
+      emptyLabel.text = 'No shared parameters';
       addComponent(emptyLabel);
       return;
     }
@@ -166,6 +169,7 @@ class SharedPropertiesContainer extends BaseEventContainer
           setOnAll(field.name, field.type == INTEGER ? Std.int(value) : value);
           afterEdit(field.name);
         });
+        bindFormula(stepper, field.name, field.type == INTEGER);
         return stepper;
 
       case BOOL:
@@ -174,6 +178,7 @@ class SharedPropertiesContainer extends BaseEventContainer
         checkbox.registerEvent(UIEvent.CHANGE, function(_:UIEvent):Void
         {
           if (primaryEvent == null) return;
+          if (!isUserBoolChange(checkbox, checkbox.selected)) return;
           restoreMixedLabel(checkbox);
           setOnAll(field.name, checkbox.selected);
           afterEdit(field.name);
@@ -184,11 +189,15 @@ class SharedPropertiesContainer extends BaseEventContainer
         var dropdown:DropDown = new DropDown();
         for (title in enumKeys(field))
         {
-          dropdown.dataSource.add({id: field.keys.get(title), text: title});
+          dropdown.dataSource.add({
+            id: field.keys.get(title),
+            text: title
+          });
         }
         dropdown.registerEvent(UIEvent.CHANGE, function(_:UIEvent):Void
         {
           if (primaryEvent == null || dropdown.selectedItem == null) return;
+          if (!isUserChoiceChange(dropdown, dropdown.selectedItem.id)) return;
           setOnAll(field.name, dropdown.selectedItem.id);
           afterEdit(field.name);
         });
@@ -247,10 +256,12 @@ class SharedPropertiesContainer extends BaseEventContainer
       case BOOL:
         var checkbox:CheckBox = cast control;
         quietly(checkbox, () -> checkbox.selected = value == true);
+        loadedBools.set(checkbox, value == true);
 
       case ENUM:
         var dropdown:DropDown = cast control;
         quietly(dropdown, () -> dropdown.selectItemBy(item -> item != null && item.id == value));
+        rememberChoice(dropdown, value);
 
       default:
         var text:TextField = cast control;

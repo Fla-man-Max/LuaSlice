@@ -137,14 +137,16 @@ class AlbumRoll extends FlxSpriteGroup
     newAlbumArt.replaceSymbolGraphic(ALBUM_ART_SYMBOL, albumGraphic);
 
     buildAlbumTitle(albumData.getAlbumTitleAssetKey(), albumData.getAlbumTitleOffsets());
+    for (part in [newAlbumArt, albumTitle])
+    {
+      if (part == null) continue;
+      flixel.tweens.FlxTween.cancelTweensOf(part, ['alpha']);
+      part.alpha = 0;
+      flixel.tweens.FlxTween.tween(part, {alpha: 1}, 0.3, {ease: flixel.tweens.FlxEase.quadOut});
+    }
     }
     applyExitMovers();
     refresh();
-  }
-
-  public function refresh():Void
-  {
-    sort(SortUtil.byZIndex, FlxSort.ASCENDING);
   }
 
   /**

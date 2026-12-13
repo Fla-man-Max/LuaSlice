@@ -9,6 +9,9 @@ import funkin.data.event.SongEventRegistry;
 import funkin.data.song.SongData.SongEventDataRaw;
 import funkin.data.stage.StageRegistry;
 import funkin.play.PlayState;
+import funkin.play.notes.Strumline;
+import funkin.play.notes.notestyle.NoteStyle;
+import funkin.data.song.SongData.SongNoteData;
 import funkin.play.event.LuaSliceSongEventRuntime;
 
 // Native integration fixture, not a source-text test. Install as a test mod's
@@ -70,6 +73,22 @@ class PreviewGameplayRegression extends Module
     }
     if (checked || game == null || !game.initialized || game.playerStrumline == null) return;
     checked = true;
+    check('note-direction-hitbox-and-offset', function()
+    {
+      var style = new NoteStyle(game.playerStrumline.noteStyle.id);
+      style._data.assets.note.offsets = [13.0, -7.0];
+      var pool = new Strumline(style, true);
+      for (direction in [0, 1, 2, 3, 0])
+      {
+        var note = pool.buildNoteSprite(new SongNoteData(1000, direction, 0, ''));
+        if (Math.abs(note.width - note.frameWidth * Math.abs(note.scale.x)) > 0.01)
+          throw 'Hitbox width was calculated from another direction frame';
+        if (Math.abs(note.offset.x - (-0.5 * (note.width - note.frameWidth) + 13)) > 0.01)
+          throw 'Directional frame change lost the note style offset';
+        note.kill();
+      }
+      pool.destroy();
+    });
     check('initial-countdown-was-observed', function()
     {
       if (!sawInitialCountdown) throw 'Fixture did not observe the initial countdown';

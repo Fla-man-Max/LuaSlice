@@ -1,7 +1,152 @@
 # LuaSlice Engine Changelog
+All notable changes will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## Preview #3
+
+### Added
+
+- Every editor has File > Preferences > Editor Colour. Each editor remembers its own colour.
+- The HUD Editor can save into the base game as well as into a mod, and a saved HUD is used right away without restarting the game.
+- The Quick Panel Editors page has the Asset Editor.
+- The HUD Editor can now give upscroll and downscroll their own layout, pick which characters' icons to preview, shows the COMBO word, saves straight into an enabled mod (File > Save Into Mod) and uses colour wheels for the bar and score colours.
+- Added a Hot Reload option (Options > Misc) to choose what F5 reloads, or to ask every time.
+- Added Rim light to the Shader Editor effects, next to Color adjust.
+- Colour settings in the Shader Editor have a colour wheel.
+- Added a Hot Reload menu. Press Shift+F5, or use Hot Reload in the Debug menu or Reload Game on the phone Quick Panel, and pick what to reload: everything, everything without mods, or only songs and charts, characters, stages, or note styles and HUD files. F5 still reloads everything at once.
+- Added a rim light shader to the Shader Editor's game shader list, with sliders for distance, strength, threshold, angle and colour.
+- Added the HUD Editor (Debug menu and Quick Panel Editors page). Pick a note style, then drag the health bar, score, icons, rating and combo numbers in the preview, or type exact numbers. Nothing can be dragged off the screen. You can also change the bar colours and size, the score wording, size, colour and font, the rating and combo size and how long they stay, hide the icons, score, rating, combo or opponent arrows, and stop the icons bouncing. It saves a HUD file you can put in a mod, and it works with touch on phones.
+- HUD files can now also move the health icons and change their size and bounce, hide the opponent arrows, change the score size, colour and visibility, and move, resize, hide and time the rating and combo numbers separately.
+- Added the Health Bar Icon Colors option (Visuals, Notes group). The health bar takes its colours from the two health icons. HUD files can turn it on too.
+- Philly Streets Erect has puddles with reflections too.
+- Added Online 1v1. Press Online on the Quick Panel, type your name, then Create Room (you get a 6 letter code) or type a friend's code and Join Room. The room creator picks the song and difficulty, both press Ready and the song starts for both. Each player plays on their own, you see the other player's score live at the top, and both results and the winner show at the end. The game checks that both players have the same LuaSlice version, chart, song audio and song Lua scripts first, and tells you what is different. Botplay and practice mode are off, and the pause menu only has Resume and Quit Match. Your name and server are remembered.
+- Online play works over the internet without hosting anything. The Server box says `public`, which uses a free public message server, so nobody has to open ports or install anything. You can still run your own server instead.
+- Added a small free server for online play in `tools/online-server`. Run it with Node.js (`node server.js`), play on your home network, or share it over the internet for free with playit.gg. Its README explains every step.
+- Lua scripts can use `isOnline` and the new hooks `onOnlineConnect`, `onOnlineDisconnect`, `onOpponentScore` and `onOnlineMatchEnd`.
+
+### Changed
+
+- LuaSlice is now built on the newest official Friday Night Funkin' preview (v0.9.0 Preview) and its new renderer. The Main Menu shows both versions.
+- The Hot Reload menu pauses the song, music and controls while it is open, has a darker background and a new font, and shows "Reloading..." until the reload is done.
+- Editor buttons, tabs, checkboxes, drop-downs, steppers and menus have rounded corners.
+- The Online lobby has a new look with rounded rows.
+- The Shader Editor's colour settings only use the colour wheel, and Whole screen puts the effect on the whole stage and characters.
+- The HUD Editor no longer moves or resizes the health icons.
+- The Quick Panel Editors page no longer lists the Stage and Animation editors.
+- The Shader Editor's right panel is now in steps (scene, what gets the effect, settings, camera) with every drop-down labelled, plus Zoom In and Zoom Out buttons. Zooming goes towards the mouse, and on phones you can drag with one finger and pinch to zoom.
+- Position boxes in the HUD, Char Select and Note Style editors use whole numbers.
+- The Note Style Editor preview arrows can be tapped on phones.
+- Puddle reflections on Philly Streets are clearer and cost less: they update 30 times a second and stop when no puddle is on screen.
+- Discord now shows which editor or screen you are on (Stage, Shader, Dialogue, Note Style, HUD and other editors, Options, Credits, Results and more).
+- The Note Colors page works on phones: tap an arrow, drag the colour bars, and tap HEX to type a colour code with the on-screen keyboard.
+- Discord now shows "LuaSlice Engine" and one button, "Get LuaSlice Engine", that opens the LuaSlice page on GameBanana. Online matches show who you are playing against, and the online lobby and rooms have their own status.
+
+### Fixed
+
+- Fixed D, F, J and K only pressing the Note Style Editor preview arrows while the mouse was over the preview.
+- Fixed a crash when health icons were removed while bouncing.
+- Fixed the pixel arrows still looking lit up while you hold a key after hitting a note.
+- Fixed Nene's Christmas, Dark and Tankmen versions and Pico's Christmas and Dark versions failing to load with a script error.
+
+### Removed
+
+- Removed Open Mod Menu, the Newgrounds login and, on phones, Open Debug Menu from Options.
+- Removed the Test Debug Editor from the Debug menu and the Quick Panel.
+
+## Preview #2
+
+### Added
+
+- Added the Note Style Editor. Open it with the NOTE STYLES button on the Note Colors page. Pick a note style, change the size and offsets of the arrows, the splash and the hold cover, watch the arrows react, and save. A style from a mod saves back into that mod, and a copy of a built in style goes into a mod folder called My Note Styles that you turn on in the Mod Menu.
+- A note style can now name a different style for each side with `"playerStyle"` and `"opponentStyle"`. The player's arrows and notes use one, the opponent's use the other. You set them in the Note Style Editor.
+- Added the COMBO word next to the combo numbers in the pop ups. A note style sets it with `"comboWord"`, like the digits.
+- Added a Subtitles song event, with the text and how many seconds it stays. It shows when Subtitles are on in the Options.
+- Added a search bar to Freeplay. Select the Random capsule, click or tap the bar and type to find any song you can play. Press Enter (Done on phones) to stop typing. Long searches scroll with the Left and Right keys.
+- Options pages can have groups that open and close. Press Enter on a group with a `>` (or tap it on phones) to show its settings, and again to hide them.
+- Added the lyrics for Spaghetti. A song can also have a `song-lyrics-clean.srt` next to `song-lyrics.srt`, which plays when Naughtyness is off.
+
+### Changed
+
+- The Options menu is now split into Gameplay, Visuals, Performance, Note Colors, Misc, Controls, Lag Adjustment and Save Data, in that order. Gameplay has Scroll, Ghost Tapping and Naughtyness. Visuals has Camera Zooms, Motion Blur, Flashing Lights, Subtitles and a Notes group (Strumline Background, Note Splashes, Hold Covers). Performance has Framerate and Debug Display groups. Misc has Haptics and Screenshots groups. Your saved settings carry over.
+- Menus move more smoothly. The black screen between menus eases in and out with a slight blur, and Main Menu, Story Mode, Options and Credits zoom and fade in and out.
+- Story Mode only shows the week you are on. Scrolling fades the old week out and the new one in, and the level name, score and track list slide in.
+- The Freeplay stars and album art fade in when they change, and the Character Select name tag bounces when you switch characters.
+- The Note Colors page now shows the real arrows with a colour picker (hue, saturation, brightness and a hex box) instead of a list of numbers.
+- The arrows now play their whole glow when you hit a note, then stay in the pressed look while the key is held.
+- The Chart Editor opens in the direction of your Downscroll option. The arrow row is centred on the red line, the Opponent, Player and Event buttons sit at the bottom edge in downscroll, and the long overview of the notes flips with the view.
+- Note Splashes, Hold Covers and Strumline Background moved to Options > Visuals, and Naughtyness moved to Options > Gameplay.
+- The right side of the Main Menu now says "LuaSlice Playtest Build (v1.1 Feature Preview #2)".
+
+### Fixed
+
+- Fixed the arrows lighting up a second time while a key was held after hitting a note.
+- Fixed an arrow sometimes staying pressed after you let go of the key.
+
+## Preview #1
+
+### Added
+
+- Added the Char Select Editor. It is in the Debug Menu and on the Quick Panel's Editors page. Pick a playable character, change the player and girlfriend offsets with numbers, and save them to the character's JSON. The offsets are explained in `docs/CHARACTER-SELECT-OFFSETS.md`.
+- Added the Dialogue Editor to the Debug Menu. You can edit a conversation's lines, speakers, boxes, typing speed, sounds and backdrop. It checks your changes, saves, undoes and redoes, and the preview plays with the game's own dialogue.
+- Added the Shader Editor. Pick one of 11 ready-made effects and watch it on a real stage with real characters, then change it with sliders and choose if it hits the whole screen or only some characters. Code editing is still there under Shader > Edit Code (Advanced). Export gives you a ZIP for mods, and tells you if it can't make one.
+- Added the Modchart Editor (WIP) and the modchart system, from the shared repository. See `docs/MODCHARTS.md`.
+- Added an Editors page to the Quick Panel.
+- The Dialogue and Shader editors now use the Chart Editor's popups and click sounds.
+- Added Psych Engine mod support. Drop a Psych mod into `mods/` and play it. See `CHANGELOG - PSYCH API.md`.
+- Added a Memory Cleanup option in Options > Performance. When it is on, the game gives unused memory back after each screen change. It is on by default.
+- Added HUD files for note styles. `funkin-hud.json` and `pixel-hud.json` sit next to the note style file and set the health bar (image, position, size, colours) and the score text (font, position, outline, wording). A note style with no HUD file uses the one from its fallback style. See `docs/HUD-JSON.md`.
+- Added RGB notes. A note style can set `"rgb": { "enabled": true }` and use one green up arrow for notes, strums, hold notes, splashes and hold covers. The game turns it for each direction and paints it with the note colors. The Funkin and Pixel note styles use this now.
+- Added a Note Colors page in Options, with red, green and blue numbers for the left, down, up and right notes, and a Reset Colors switch.
+- Added `endOffsets` to hold covers in the note style. It moves only the end splash.
+- Added Ghost Tapping as a setting. Off penalises every key press with no note near it, Smart only allows free presses in the gaps between sections, and On never penalises. It starts on Off on desktop and Smart on phones, like before.
+- Note Splashes and Hold Covers can be turned off in Options > Gameplay.
+- Added a Scroll setting in Options > Gameplay. Pick Upscroll, Downscroll or Middlescroll. It replaces the two old switches. Phones have no Middlescroll.
+- The Main Menu has a new look. There is a black slanted shape on the left, the items are lined up on the left and slide in when the menu opens. The Options button is a gear on every platform: bottom right on PC, and next to the Back button on phones. On PC the gear lights up when you select or hover it. Press Right to get to it (or Down on Credits, Up on Story Mode) and press O to open Options.
+- The right side of the Main Menu says "LuaSlice Playtest Build (v1.1 Feature Preview #1)".
+- Added a lock icon next to locked weeks in the story menu. Story levels can set `unlockedAfter` to unlock after another week.
+- Shaders can use `iBeat`, `uBeat`, `u_beat`, `iStep`, `uStep`, `u_step`, `iBPM`, `uBPM` and `u_bpm`. The game sets them from the song, like `time`. `u_time` and `iGlobalTime` are set too.
+- Shaders made in the Shader Editor now follow the Target you picked when exported, in both the `.lua` and the `.luap` file.
+- Countdown pictures can come from one sheet. Add `"frameName"` to the countdown `data` in a note style to pick a frame from the sheet's XML.
+
+### Changed
+
+- The Options menu is now split into Gameplay, Visuals, Note Colors, Controls, Lag Adjustment, Performance and Misc. Gameplay has Scroll, Ghost Tapping, Strumline Background, Note Splashes and Hold Covers. Visuals has Camera Zooms, Motion Blur, Flashing Lights and Subtitles. The old Preferences page is now Misc. Your saved settings carry over.
+- The description box in Options goes the full width of the screen, grows to fit long descriptions and has an animated background.
+- The Quick Panel's main page now has Exit Mod, Mods, Online and Editors. Freeplay and Options are not on it anymore.
+- The Quick Panel's tab is hidden while Freeplay is open.
+- Clicking an empty spot on the Chart Editor grid while notes are selected only deselects them now. Clicking beside the grid deselects too.
+- The Dialogue, Shader and Char Select editors have their top menu in the middle, like the other editors.
+
+### Fixed
+
+- Fixed dialogue boxes, like the one in Roses, being drawn about half their width too far to the left.
+- Fixed the phone vibration repeating after a hit. It stops right after the hit now.
+- Fixed the strum flashing again when two keys are bound to the same direction.
+- Fixed a step that fails at startup keeping the loading screen from finishing. The game carries on and logs the reason.
+- Fixed the loading screen staying at 93% when a mod adds a scripted character, stage or other entry with the same name as one the game already has. Loading is counted by finished tasks now, not unique names. This also fixes the Characters list, which had its own copy of the same count.
+- If parsing game data makes no progress for 10 seconds, the loading screen carries on and logs it.
 
 ## Preview 4
 
+- Undoing a paste no longer inserts an extra selection action into the undo history.
+- Closing a touch context menu releases its Back handler instead of leaving it attached to the editor.
+- Note Properties reads older string-based checkbox values correctly, including `false`.
+- Independent mods keep their own menu and state scripts instead of replacing each other by filename.
+
+- Added Classic Grid alongside the Preview 4 grid. Switching styles keeps the chart position, lanes and snapping unchanged, and saves the choice automatically.
+- Added a touch-friendly Shortcuts window with camera events, grid styles, selection tools and undo/redo. Extra choices stay inside the same window.
+- Fixed moving notes with animation parameters duplicating them, and undoing a paste leaving deleted notes selected.
+- Fixed chained drag and paste actions leaving duplicate notes after undo and redo.
+- Note Properties now shows character targets and animation-lock controls correctly, including saved values and undo.
+- Replacing chart audio releases the old tracks. Charts with a combined vocal file no longer become silent when character vocal IDs are present.
+- Shortcuts keeps BPM edits tied to the current variation, and its note clipboard actions leave events alone.
+- Character-specific Lua scripts no longer run as global scripts in other songs or menus. Removing an HScript also removes its callbacks without erasing a newer Lua replacement.
+- Mod warnings now appear when enabling a flagged mod without restarting the game. Continuing loads the selected mods before returning to the requested screen.
+- Fixed script file creation on Linux and blocked Windows directory junctions from taking script file access outside the game folder.
+- Reload Game now keeps unsaved chart edits, the current difficulty and selections. Repeated reload requests are blocked until the first one finishes.
+- Fixed embedded fonts being loaded as ordinary files, and Linux startup failing when the system has no preferred language.
 - Open the Test Debug Editor from the Debug Menu to preview stages, playtest songs, and inspect objects, scripts, and events. Session overrides are temporary, and playtests don't count toward scores or progression.
 - Song playtests have their own controls for botplay, HUD visibility, camera focus, and seeking. Free camera is available with botplay on.
 - Android: `Options → Open Debug Menu` now leads to the editors. The Mods button is still on the main menu.

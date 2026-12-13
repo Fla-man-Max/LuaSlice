@@ -16,6 +16,7 @@ class ScriptRuntimeManager
   public static function loadClassScripts(owner:Dynamic):Null<ScriptRuntimeManager>
   {
     if (owner == null) return null;
+    if (Std.isOfType(owner, funkin.play.PlayState)) return null;
     final ownerClass = Type.getClass(owner);
     if (ownerClass == null) return null;
     final fullName = Type.getClassName(ownerClass);
@@ -23,30 +24,16 @@ class ScriptRuntimeManager
     final parts = fullName.split('.');
     final className = parts[parts.length - 1];
 
-    final paths:Array<String> = [];
-    for (root in scriptRoots())
-    {
-      collectGlobalScripts(root, paths);
-      addClassScripts(root, className, paths);
-    }
-    return load(owner, paths);
+    return load(owner, ScriptDiscovery.alternateScripts(scriptRoots(), className));
   }
 
   public static function loadPlayStateScripts(owner:Dynamic, songId:String):Null<ScriptRuntimeManager>
   {
-    final paths:Array<String> = [];
-    for (root in scriptRoots())
-    {
-      collectGlobalScripts(root, paths);
-      addClassScripts(root, 'PlayState', paths);
-      addSongScripts(root, songId, paths);
-    }
-    return load(owner, paths);
+    return load(owner, ScriptDiscovery.alternateScripts(scriptRoots(), 'PlayState', songId));
   }
 
   static function load(owner:Dynamic, paths:Array<String>):Null<ScriptRuntimeManager>
   {
-    paths.sort((a, b) -> Reflect.compare(a.toLowerCase(), b.toLowerCase()));
     final seen:Map<String, Bool> = [];
     var manager:Null<ScriptRuntimeManager> = null;
 

@@ -19,6 +19,10 @@ import openfl.text.TextFormat;
 import openfl.text.TextFormatAlign;
 import funkin.assets.Assets;
 import funkin.assets.Paths.AssetPath;
+import funkin.assets.FunkinAssetCache;
+import funkin.data.BaseRegistry.LoadEntriesResult;
+import funkin.data.quickpanel.PanelRegistry;
+import funkin.data.character.CharacterRegistry;
 import funkin.data.dialogue.ConversationRegistry;
 import funkin.data.dialogue.DialogueBoxRegistry;
 import funkin.data.dialogue.SpeakerRegistry;
@@ -33,6 +37,7 @@ import funkin.play.event.SongEventHelper;
 import funkin.data.event.SongEventRegistry;
 import funkin.data.stage.StageRegistry;
 import funkin.data.story.level.LevelRegistry;
+import funkin.graphics.shaders.ShaderPrecompiler;
 import funkin.modding.module.ModuleHandler;
 import funkin.data.character.CharacterRegistry;
 import funkin.play.notes.notekind.NoteKindManager;
@@ -91,6 +96,8 @@ class FunkinPreloader extends FlxBasePreloader
   var initializingScriptsStartTime:Float = -1;
   var initializingScriptsComplete:Bool = false;
   var parsingGameDataPercent:Float = -1;
+  var lastParsingPercent:Float = -2;
+  var lastParsingChange:Float = 0;
   var parsingGameDataStartTime:Float = -1;
   var parsingGameDataComplete:Bool = false;
   var cachingGraphicsPercent:Float = -1;
@@ -105,6 +112,9 @@ class FunkinPreloader extends FlxBasePreloader
   var cachingDataPercent:Float = -1;
   var cachingDataStartTime:Float = -1;
   var cachingDataComplete:Bool = false;
+  var compilingShadersPercent:Float = -1;
+  var compilingShadersStartTime:Float = -1;
+  var compilingShadersComplete:Bool = false;
 
   /**
    * The timestamp when the other steps completed and the `Finishing up` step started.
@@ -142,7 +152,7 @@ class FunkinPreloader extends FlxBasePreloader
     super.create();
 
     // Background color.
-    Lib.current.stage.color = Constants.COLOR_PRELOADER_BG;
+    Lib.current.stage.color = 0xFF000000;
 
     // Width and height of the preloader.
     // Reference: Mobile resolution actually spits out smaller number
@@ -167,6 +177,12 @@ class FunkinPreloader extends FlxBasePreloader
     #else
     ratio = 1.0; // Desktop is always 1:1 scale
     #end
+
+    var backgroundFill:Sprite = new Sprite();
+    backgroundFill.graphics.beginFill(Constants.COLOR_PRELOADER_BG);
+    backgroundFill.graphics.drawRect(0, 0, this._width, this._height);
+    backgroundFill.graphics.endFill();
+    addChild(backgroundFill);
 
     progressBarPieces = [];
     var maxBarWidth:Float = this._width - BAR_PADDING * 2;
@@ -212,6 +228,7 @@ class FunkinPreloader extends FlxBasePreloader
     // but we should do a sweep online to make sure that there's no hole-punch style cameras on android that may block this
     progressRightText = makeText(BAR_PADDING, this._height - BAR_PADDING - BAR_HEIGHT - 16 - 4, '0%', Constants.COLOR_PRELOADER_BAR);
     progressRightText.defaultTextFormat = progressRightTextFormat;
+    progressRightText.width = this._width - BAR_PADDING * 2;
     addChild(progressRightText);
 
     // note: on mobile we generally dont want to scale these texts down
@@ -344,7 +361,6 @@ class FunkinPreloader extends FlxBasePreloader
 
           // Do some tasks that need to be done before we start caching assets.
           // These are quick enough to do synchronously.
-          funkin.util.tasks.TaskHandler.initialize(); // Initialize the thread pool.
           funkin.assets.Assets.initialize(); // Initialize the FunkinAssetCache.
 
           // Load mods to override assets BEFORE we cache them.
@@ -376,6 +392,11 @@ class FunkinPreloader extends FlxBasePreloader
             trace(' PRELOADER '.bold().bg_note_left() + ' Completed initializing ${classList.length} scripts...');
             initializingScriptsComplete = true;
           });
+            future.onError((error:Dynamic) ->
+            {
+              trace(' PRELOADER '.bold().bg_note_left() + ' Error while initializing scripts: ' + Std.string(error));
+              initializingScriptsComplete = true;
+            });
           return initializingScriptsPercent;
         }
         else if (Constants.PRELOADER_MIN_STAGE_TIME > 0)
@@ -456,6 +477,11 @@ class FunkinPreloader extends FlxBasePreloader
             trace(' PRELOADER '.bold().bg_note_left() + ' Completed caching graphics.');
             cachingGraphicsComplete = true;
           });
+            future.onError((error:Dynamic) ->
+            {
+              trace(' PRELOADER '.bold().bg_note_left() + ' Error while caching graphics: ' + Std.string(error));
+              cachingGraphicsComplete = true;
+            });
 
           return 0.0;
         }
@@ -512,6 +538,11 @@ class FunkinPreloader extends FlxBasePreloader
             trace(' PRELOADER '.bold().bg_note_left() + ' Completed caching fonts.');
             cachingFontsComplete = true;
           });
+            future.onError((error:Dynamic) ->
+            {
+              trace(' PRELOADER '.bold().bg_note_left() + ' Error while caching fonts: ' + Std.string(error));
+              cachingFontsComplete = true;
+            });
 
           return cachingFontsPercent;
         }
@@ -569,6 +600,11 @@ class FunkinPreloader extends FlxBasePreloader
             trace(' PRELOADER '.bold().bg_note_left() + ' Completed caching audio.');
             cachingAudioComplete = true;
           });
+            future.onError((error:Dynamic) ->
+            {
+              trace(' PRELOADER '.bold().bg_note_left() + ' Error while caching audio: ' + Std.string(error));
+              cachingAudioComplete = true;
+            });
 
           return 0.0;
         }
@@ -635,6 +671,11 @@ class FunkinPreloader extends FlxBasePreloader
             trace(' PRELOADER '.bold().bg_note_left() + ' Completed caching data.');
             cachingDataComplete = true;
           });
+            future.onError((error:Dynamic) ->
+            {
+              trace(' PRELOADER '.bold().bg_note_left() + ' Error while caching data: ' + Std.string(error));
+              cachingDataComplete = true;
+            });
 
           return 0.0;
         }
@@ -685,6 +726,7 @@ class FunkinPreloader extends FlxBasePreloader
           futures.push(LevelRegistry.instance.loadEntriesAsync());
           futures.push(NoteStyleRegistry.instance.loadEntriesAsync());
           futures.push(PlayerRegistry.instance.loadEntriesAsync());
+          futures.push(PanelRegistry.instance.loadEntriesAsync());
           futures.push(ConversationRegistry.instance.loadEntriesAsync());
           futures.push(DialogueBoxRegistry.instance.loadEntriesAsync());
           futures.push(SpeakerRegistry.instance.loadEntriesAsync());
@@ -709,15 +751,30 @@ class FunkinPreloader extends FlxBasePreloader
             trace(' PRELOADER '.bold().bg_note_left() + ' Completed parsing game data.');
             parsingGameDataComplete = true;
           });
+            registryFuture.onError((error:Dynamic) ->
+            {
+              trace(' PRELOADER '.bold().bg_note_left() + ' Error while parsing game data: ' + Std.string(error));
+              parsingGameDataComplete = true;
+            });
 
           return parsingGameDataPercent;
         }
         else if (Constants.PRELOADER_MIN_STAGE_TIME > 0)
         {
-          var elapsedParsingGameData:Float = elapsed - cachingGraphicsStartTime;
+          if (parsingGameDataPercent != lastParsingPercent)
+          {
+            lastParsingPercent = parsingGameDataPercent;
+            lastParsingChange = elapsed;
+          }
+          else if (!parsingGameDataComplete && elapsed - lastParsingChange > 10)
+          {
+            trace(' PRELOADER '.bold().bg_note_left() + ' Parsing game data stopped making progress for 10 seconds, so loading continues without it.');
+            parsingGameDataComplete = true;
+          }
+          var elapsedParsingGameData:Float = elapsed - parsingGameDataStartTime;
           if (parsingGameDataComplete && elapsedParsingGameData >= Constants.PRELOADER_MIN_STAGE_TIME)
           {
-            currentState = Complete;
+            currentState = CompilingShaders;
             return 0.0;
           }
           else
@@ -738,17 +795,75 @@ class FunkinPreloader extends FlxBasePreloader
         {
           if (parsingGameDataComplete)
           {
-            currentState = Complete;
+            currentState = CompilingShaders;
             return 0.0;
           }
         }
 
         return parsingGameDataPercent;
 
+      case CompilingShaders:
+        if (compilingShadersPercent < 0)
+        {
+          compilingShadersPercent = 0.0;
+          compilingShadersStartTime = elapsed;
+
+          ShaderPrecompiler.compileAll((missing:Int, total:Int) ->
+          {
+            trace(' PRELOADER '.bold().bg_note_left() + ' Begin compiling ${missing} shaders (${total - missing} already cached)...');
+          }, (done:Int, total:Int) ->
+          {
+            trace(' PRELOADER '.bold().bg_note_left() + ' Compiling shaders... ${done}/${total}');
+            compilingShadersPercent = done / total;
+          }, () ->
+          {
+            trace(' PRELOADER '.bold().bg_note_left() + ' Completed compiling shaders.');
+            compilingShadersComplete = true;
+          });
+
+          return 0.0;
+        }
+        else if (Constants.PRELOADER_MIN_STAGE_TIME > 0)
+        {
+          var elapsedCompilingShaders:Float = elapsed - compilingShadersStartTime;
+          if (compilingShadersComplete && elapsedCompilingShaders >= Constants.PRELOADER_MIN_STAGE_TIME)
+          {
+            currentState = Complete;
+            return 0.0;
+          }
+          else
+          {
+            if (compilingShadersPercent < (elapsedCompilingShaders / Constants.PRELOADER_MIN_STAGE_TIME))
+            {
+              // Return real progress if it's lower.
+              return compilingShadersPercent;
+            }
+            else
+            {
+              // Return simulated progress if it's higher.
+              return elapsedCompilingShaders / Constants.PRELOADER_MIN_STAGE_TIME;
+            }
+          }
+        }
+        else
+        {
+          if (compilingShadersComplete)
+          {
+            currentState = Complete;
+            return 0.0;
+          }
+        }
+
+        return compilingShadersPercent;
+
       case Complete:
         if (completeTime <= 0)
         {
           completeTime = elapsed;
+
+          // Show popups for any registry errors or script errors we encountered during that.
+          funkin.modding.PolymodErrorHandler.printQueuedErrors();
+          funkin.data.DataError.printQueuedErrors();
         }
 
         return 1.0;
@@ -806,7 +921,7 @@ class FunkinPreloader extends FlxBasePreloader
   }
   #end
 
-  public static final TOTAL_STEPS:Int = 8;
+  public static final TOTAL_STEPS:Int = 9;
   static final ELLIPSIS_TIME:Float = 0.5;
 
   function updateGraphics(percent:Float, elapsed:Float):Void
@@ -844,7 +959,7 @@ class FunkinPreloader extends FlxBasePreloader
 
     // Render percent text
     var percentage:Int = Math.floor(percent * 100);
-    progressRightText.text = '$percentage%';
+    progressRightText.text = detailLine() + '   ' + percentage + '%';
 
     // Only log when the state or percentage changes, so we don't spam the same line every frame (e.g. while pinned at 100% during fade-out).
     if (currentState.getProgressLeftText() != null && (currentState != lastLoggedState || percentage != lastLoggedPercent))
@@ -878,6 +993,30 @@ class FunkinPreloader extends FlxBasePreloader
     #end
 
     super.update(percent);
+  }
+
+  function detailLine():String
+  {
+    var detail = switch (currentState)
+    {
+      case DownloadingAssets: 'Getting game files';
+      case InitializingScripts: 'Loading mods and checking for Psych mods';
+      case CachingGraphics: 'Caching graphics and mod icons';
+      case CachingFonts: 'Caching fonts';
+      case CachingAudio: 'Caching sounds';
+      case CachingData: 'Caching data, shaders and scripts';
+      case ParsingGameData: 'Reading songs, characters, stages and levels';
+      case Complete: 'Ready';
+      default: 'Starting up';
+    };
+    #if sys
+    if (currentState != NotStarted && currentState != DownloadingAssets && currentState != InitializingScripts)
+    {
+      detail += '  |  ' + funkin.modding.PolymodHandler.loadedModDirs.length + ' mods';
+      if (luaslice.psych.PsychConverter.found > 0) detail += ', ' + luaslice.psych.PsychConverter.found + ' Psych';
+    }
+    #end
+    return detail;
   }
 
   function updateProgressLeftText(text:Null<String>):Void
@@ -1017,6 +1156,12 @@ enum abstract FunkinPreloaderState(String) to String
   public var ParsingGameData;
 
   /**
+   * Read all the shader files and sources the game has, compiler them, then cache their binary onto the disk.
+   * This is to avoid long load times and lag spikes.
+   */
+  public var CompilingShaders;
+
+  /**
    * Finishing up.
    */
   public var Complete;
@@ -1056,6 +1201,8 @@ enum abstract FunkinPreloaderState(String) to String
         return 'Caching additional data \n6/$steps $suffix';
       case ParsingGameData:
         return 'Parsing game data \n7/$steps $suffix';
+      case CompilingShaders:
+        return 'Compiling shaders \n8/$steps $suffix';
       case Complete:
         return 'Finishing up \n$steps/$steps $suffix';
       #if FEATURE_TOUCH_HERE_TO_PLAY

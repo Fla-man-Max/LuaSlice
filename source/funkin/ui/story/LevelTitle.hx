@@ -11,6 +11,7 @@ class LevelTitle extends FlxSpriteGroup
 
   public final level:Level;
   public var targetY:Float;
+  public var targetAlpha:Float = 1;
 
   var title:FlxSprite;
   var lock:FlxSprite;
@@ -49,6 +50,7 @@ class LevelTitle extends FlxSpriteGroup
   override public function update(elapsed:Float):Void
   {
     this.y = MathUtil.smoothLerpPrecision(y, targetY, elapsed, 0.451);
+    this.alpha = MathUtil.smoothLerpPrecision(alpha, targetAlpha, elapsed, 0.3);
 
     if (isFlashing)
     {

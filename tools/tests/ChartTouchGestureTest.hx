@@ -49,6 +49,12 @@ class ChartTouchGestureTest
     g.step(5, true, 20, 30, 1, 0, true, 1.5);
     expect(g.step(5, false, 20, 30, 1, Math.NaN, true, 1.5), Waiting, 'invalid frame delta cannot advance hold');
     expect(g.step(5, false, 20, 30, 1, 1.5, true, 1.5), OpenMenu, 'invalid frame delta cannot poison later hold');
+    g.reset();
+    g.step(5, true, 20, 30, 1, 0, true, 1.5, 24);
+    expect(g.step(5, false, 35, 30, 1, 0.1, true, 1.5, 24), Waiting, 'larger drag distance tolerates finger jitter');
+    expect(g.step(5, false, 45, 30, 1, 0.1, true, 1.5, 24), Press, 'crossing saved drag distance starts drag');
+    expect(ChartEditorTouchGesture.normalizeDragDistance(Math.NaN), 12.0, 'invalid drag distance defaults safely');
+    expect(ChartEditorTouchGesture.normalizeDragDistance(100), 32.0, 'drag distance is bounded');
     trace('CHART_TOUCH_GESTURE_OK');
   }
 }

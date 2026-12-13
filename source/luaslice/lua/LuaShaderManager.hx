@@ -35,6 +35,9 @@ class LuaShaderManager
   var targetShaderInstances:Array<LuaShaderTarget> = [];
   var transparentGuards:Map<String, Bool> = [];
   var transparentIncludes:Map<String, Bool> = [];
+  static final AUTOMATIC_NAMES:Array<String> = [
+    'time', 'utime', 'itime', 'u_time', 'iglobaltime', 'ibeat', 'ubeat', 'u_beat', 'istep', 'ustep', 'u_step', 'ibpm', 'ubpm', 'u_bpm'
+  ];
   var automaticTimeUniforms:Map<String, Array<String>> = [];
   var shaderTime:Float = 0;
 
@@ -546,7 +549,7 @@ class LuaShaderManager
 
     for (tag => uniforms in automaticTimeUniforms)
       for (uniform in uniforms)
-        setFloat(tag, uniform, shaderTime);
+        setFloat(tag, uniform, automaticValue(uniform));
 
     for (camera => list in cameraFilters)
       for (entry in list)
@@ -716,6 +719,17 @@ class LuaShaderManager
     return null;
   }
 
+  function automaticValue(name:String):Float
+  {
+    return switch (name.toLowerCase())
+    {
+      case 'ibeat' | 'ubeat' | 'u_beat': funkin.Conductor.instance.currentBeatTime;
+      case 'istep' | 'ustep' | 'u_step': funkin.Conductor.instance.currentStepTime;
+      case 'ibpm' | 'ubpm' | 'u_bpm': funkin.Conductor.instance.bpm;
+      default: shaderTime;
+    };
+  }
+
   static function findAutomaticTimeUniforms(source:String):Array<String>
   {
     final result:Array<String> = [];
@@ -724,7 +738,7 @@ class LuaShaderManager
     while (regex.match(remaining))
     {
       final name = regex.matched(1);
-      if (['time', 'utime', 'itime'].contains(name.toLowerCase()) && !result.contains(name)) result.push(name);
+      if (AUTOMATIC_NAMES.contains(name.toLowerCase()) && !result.contains(name)) result.push(name);
       remaining = regex.matchedRight();
     }
     return result;

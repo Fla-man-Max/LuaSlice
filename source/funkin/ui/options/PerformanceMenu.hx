@@ -3,6 +3,8 @@ package funkin.ui.options;
 import funkin.Preferences;
 import funkin.ui.debug.FunkinDebugDisplay.DebugDisplayMode;
 import lime.ui.WindowVSyncMode;
+import funkin.util.WindowUtil;
+import funkin.util.WindowUtil.NVIDIAReflex;
 
 class PerformanceMenu extends PreferencesMenu
 {
@@ -13,41 +15,24 @@ class PerformanceMenu extends PreferencesMenu
       Preferences.songShaders = value;
     }, Preferences.songShaders);
 
-    createPrefItemCheckbox('Subtitles', 'When enabled, subtitles appear during some songs and cutscenes.', function(value:Bool):Void
-    {
-      Preferences.subtitles = value;
-    }, Preferences.subtitles);
-
-    createPrefItemCheckbox('Camera Zooms', 'When enabled, the camera bounces during songs.', function(value:Bool):Void
-    {
-      Preferences.zoomCamera = value;
-    }, Preferences.zoomCamera);
-
-    createPrefItemCheckbox('Loading Screens', 'When disabled, songs open without displaying the loading screen.', function(value:Bool):Void
-    {
-      Preferences.loadingScreens = value;
-    }, Preferences.loadingScreens);
-
-    createPrefItemCheckbox('Flashing Lights', 'When disabled, flashing effects are dampened. Useful for people with photosensitive epilepsy.',
-      function(value:Bool):Void
-      {
-        Preferences.flashingLights = value;
-      }, Preferences.flashingLights);
-
-    #if FEATURE_TOUCH_CONTROLS
-    createPrefItemCheckbox('Pause Button', 'When disabled, swipe down from the top-right corner to pause.', function(value:Bool):Void
-    {
-      Preferences.pauseButton = value;
-    }, Preferences.pauseButton);
-    #end
-
     createPrefItemEnum('Low Quality', 'None keeps all visuals. Minimal removes heavier effects. Max also disables gameplay shaders.',
       ['None' => 'None', 'Minimal' => 'Minimal', 'Max' => 'Max'], function(key:String, value:String):Void
       {
         Preferences.lowQualityMode = value;
       }, Preferences.lowQualityMode);
 
+    createPrefItemCheckbox('Loading Screens', 'When disabled, songs open without displaying the loading screen.', function(value:Bool):Void
+    {
+      Preferences.loadingScreens = value;
+    }, Preferences.loadingScreens);
+
+    createPrefItemCheckbox('Memory Cleanup', 'When enabled, the game hands unused memory back after each screen change. Turn it off if you notice stutters.', function(value:Bool):Void
+    {
+      Preferences.memoryCleanup = value;
+    }, Preferences.memoryCleanup);
+
     #if !(mobile || web)
+    createSection('Framerate', 'VSync and framerate settings.');
     createPrefItemEnum('VSync', "When enabled, the game attempts to match the framerate with your monitor's refresh rate.",
       ['Off' => WindowVSyncMode.OFF, 'On' => WindowVSyncMode.ON, 'Adaptive' => WindowVSyncMode.ADAPTIVE], function(key:String, value:WindowVSyncMode):Void
       {
@@ -57,6 +42,69 @@ class PerformanceMenu extends PreferencesMenu
         case WindowVSyncMode.OFF: 'Off';
         case WindowVSyncMode.ON: 'On';
         case WindowVSyncMode.ADAPTIVE: 'Adaptive';
+      });
+    #end
+    #if lime_bgfx
+    if (WindowUtil.supportsReflex())
+    {
+      createPrefItemEnum(
+        'Low Latency',
+        'Toggles NVIDIA Reflex Low Latency to sync the CPU and GPU in order of reducing input latency.\nBoost also keeps GPU clocks high under light loads.',
+        [
+          "Disabled" => NVIDIAReflex.OFF,
+          "Enabled" => NVIDIAReflex.ON,
+          "Boost" => NVIDIAReflex.BOOST,
+        ],
+        function(key:String, value:NVIDIAReflex):Void
+        {
+          Preferences.nvReflex = value;
+        },
+        switch (Preferences.nvReflex)
+        {
+          case NVIDIAReflex.ON:
+            "Enabled";
+          case NVIDIAReflex.BOOST:
+            "Boost";
+          default:
+            "Disabled";
+        }
+      );
+    }
+    #end
+    #if lime_bgfx
+    if (Preferences.getAvailableRenderers().length > 2)
+    {
+      createPrefItemEnum(
+        'Renderer',
+        'Which render backend the game should run on. Requires a restart.\nCurrently running ${Preferences.getRendererName(lime.graphics.bgfx.BGFX.getRendererType())}',
+        [for (name in Preferences.getAvailableRendererNames()) name => name],
+        function(key:String, value:String):Void
+        {
+          Preferences.renderer = value;
+        },
+        Preferences.renderer
+      );
+    }
+    #end
+    #if mobile
+    createPrefItemEnum('Resolution', 'Lower resolutions save performance and battery, Native gives the best visuals.', [
+      "Performance" => Preferences.RENDER_SCALE_PERFORMANCE,
+      "Balanced" => Preferences.RENDER_SCALE_BALANCED,
+      "Quality" => Preferences.RENDER_SCALE_QUALITY,
+      "Native" => Preferences.RENDER_SCALE_NATIVE,
+    ], function(key:String, value:Int):Void
+    {
+      Preferences.renderScale = value;
+    }, switch (Preferences.renderScale)
+      {
+        case Preferences.RENDER_SCALE_PERFORMANCE:
+          "Performance";
+        case Preferences.RENDER_SCALE_BALANCED:
+          "Balanced";
+        case Preferences.RENDER_SCALE_QUALITY:
+          "Quality";
+        default:
+          "Native";
       });
     #end
 
@@ -83,8 +131,10 @@ class PerformanceMenu extends PreferencesMenu
         Preferences.framerate = Std.int(value);
       }, null, Preferences.framerate, 30, 500, 5, 0);
     #end
+    endSection();
 
     #if FEATURE_DEBUG_DISPLAY
+    createSection('Debug Display', 'FPS counter and debug stats.');
     createPrefItemEnum('Debug Display', 'When enabled, FPS and other debug stats are displayed.',
       ['Advanced' => DebugDisplayMode.Advanced, 'Simple' => DebugDisplayMode.Simple, 'Off' => DebugDisplayMode.Off],
       (key:String, value:DebugDisplayMode) -> Preferences.debugDisplay = value, Preferences.debugDisplay);

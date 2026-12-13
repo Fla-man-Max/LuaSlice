@@ -73,12 +73,14 @@ private final class LuaScriptManagerImpl
   var currentEvent:Null<ScriptEvent> = null;
   var currentLuaFiles:Array<String> = [];
   var mainMenuState:Null<MainMenuState> = null;
+  var ownerState:Null<flixel.FlxState> = null;
   var pauseMenuState:Null<PauseSubState> = null;
   var pauseMenuConfig:Dynamic = null;
   var pauseMenuConfiguredThisPass:Bool = false;
 
-  public function new()
+  public function new(?owner:flixel.FlxState)
   {
+    ownerState = owner ?? PlayState.instance ?? FlxG.state;
     properties = new luaslice.script.ScriptPropertyService(resolveRoot,
       message -> reportLuaWarning('api-error', 'lua-api', 'property', message));
     state = LuaL.newstate();
@@ -89,6 +91,17 @@ private final class LuaScriptManagerImpl
     shaderManager = new LuaShaderManager();
     configurePackagePath();
     registerAPI();
+  }
+
+  public function getHostState():Null<flixel.FlxState>
+  {
+    return ownerState;
+  }
+
+  function refreshHostState():Void
+  {
+    final refresh = safeField(ownerState, 'refresh');
+    if (refresh != null) safeCallMethod(ownerState, refresh, []);
   }
 
   public function loadScript(path:String):Bool
@@ -593,6 +606,9 @@ private final class LuaScriptManagerImpl
     isolatedScriptHookRefs.clear();
     hookPresence.clear();
     properties.clear();
+    ownerState = null;
+    mainMenuState = null;
+    pauseMenuState = null;
     if (activeManager == this) activeManager = null;
   }
 
@@ -632,7 +648,7 @@ private final class LuaScriptManagerImpl
       if (!FileSystem.exists(scriptPath) || loaded.exists(scriptPath)) continue;
       if (manager == null)
       {
-        manager = new LuaScriptManager();
+        manager = new LuaScriptManager(mainMenuState);
         manager.mainMenuState = mainMenuState;
       }
       manager.loadScript(scriptPath);
@@ -661,6 +677,7 @@ private final class LuaScriptManagerImpl
   public static function loadClassScriptsForState(stateInstance:Dynamic):Null<LuaScriptManager>
   {
     if (stateInstance == null) return null;
+    if (Std.isOfType(stateInstance, PlayState)) return null;
     final stateClass = Type.getClass(stateInstance);
     if (stateClass == null) return null;
     final fullClassName = Type.getClassName(stateClass) ?? '';
@@ -668,20 +685,44 @@ private final class LuaScriptManagerImpl
     final className = classParts.length == 0 ? fullClassName : classParts[classParts.length - 1];
     if (className == '') return null;
 
-    var scriptPaths:Array<String> = [];
-    collectScriptFolder('assets/scripts/engine', scriptPaths, '.luag');
-    for (root in scriptRoots()) addClassScriptPaths(root, className, scriptPaths);
+    final scriptPaths = luaslice.script.ScriptDiscovery.luaStateScripts(scriptRoots(), className,
+      funkin.data.song.SongRegistry.instance.listEntryIds());
 
     var manager:Null<LuaScriptManager> = null;
     var loaded:Map<String, Bool> = [];
     for (scriptPath in scriptPaths)
     {
       if (!FileSystem.exists(scriptPath) || loaded.exists(scriptPath)) continue;
-      if (manager == null) manager = new LuaScriptManager();
+      if (manager == null)
+      {
+        manager = new LuaScriptManager(Std.isOfType(stateInstance, flixel.FlxState) ? cast stateInstance : null);
+        if (Std.isOfType(stateInstance, MainMenuState)) manager.mainMenuState = cast stateInstance;
+      }
       manager.loadScript(scriptPath);
       loaded.set(scriptPath, true);
     }
     return manager;
+  }
+
+  public function stateCreated(stateInstance:Dynamic):Void
+  {
+    callHook('onCreate', []);
+    if (Std.isOfType(stateInstance, OptionsState)) optionManager.attachToOptionsState(cast stateInstance);
+  }
+
+  public function statePostCreated(stateInstance:Dynamic):Void
+  {
+    final stateClass = Type.getClass(stateInstance);
+    if (stateClass == null) return;
+    final parts = Type.getClassName(stateClass).split('.');
+    switch (luaslice.script.ScriptDiscovery.menuScope(parts[parts.length - 1]))
+    {
+      case 'freeplay': callHook('onFreeplayCreate', []);
+      case 'story': callHook('onStoryCreate', []);
+      case 'results': callHook('onResultsCreate', []);
+      default:
+    }
+    callHook('onCreatePost', []);
   }
 
   static function addClassScriptPaths(root:String, className:String, scriptPaths:Array<String>):Void
@@ -823,7 +864,7 @@ private final class LuaScriptManagerImpl
     final roots = [modRoot];
     for (dir in PolymodHandler.loadedModDirs)
     {
-      if (dir == null || dir == '' || dir == '.' || dir == '..' || dir == 'scripts'
+      if (dir == null || dir == '' || dir == '.' || dir == '..'
         || dir.indexOf('/') >= 0 || dir.indexOf('\\') >= 0 || dir.indexOf(':') >= 0) continue;
       final root = Path.join([modRoot, dir]);
       if (!roots.contains(root) && FileSystem.isDirectory(root)) roots.push(root);
@@ -833,62 +874,12 @@ private final class LuaScriptManagerImpl
 
   public static function findGameplayScripts(songId:String):Array<String>
   {
-    final paths:Array<String> = [];
-    final seen:Map<String, Bool> = [];
-    final add = function(path:String):Void
-    {
-      final normalized = Path.normalize(path);
-      final key = #if windows normalized.toLowerCase() #else normalized #end;
-      if (seen.exists(key) || !FileSystem.exists(path) || FileSystem.isDirectory(path)) return;
-      seen.set(key, true);
-      paths.push(path);
-    };
-    final addFolder = function(folder:String, ?accept:String->Bool):Void
-    {
-      if (!FileSystem.exists(folder) || !FileSystem.isDirectory(folder)) return;
-      final entries = FileSystem.readDirectory(folder);
-      entries.sort(Reflect.compare);
-      for (entry in entries)
-      {
-        final lower = entry.toLowerCase();
-        if ((StringTools.endsWith(lower, '.lua') || StringTools.endsWith(lower, '.luag')) && (accept == null || accept(lower)))
-          add(Path.join([folder, entry]));
-      }
-    };
-    final registeredSongs:Map<String, Bool> = [];
-    for (id in funkin.data.song.SongRegistry.instance.listEntryIds()) registeredSongs.set(id.toLowerCase(), true);
-    registeredSongs.set(songId.toLowerCase(), true);
-    final roots = scriptRoots();
-    for (root in roots)
-    {
-      final scripts = Path.join([root, 'scripts']);
-      trace('[LuaScriptManager] Searching global gameplay scripts in ${root} and ${scripts}');
-      for (base in [root, scripts])
-      {
-        add(Path.join([base, 'global.luag']));
-        add(Path.join([base, 'global.lua']));
-      }
-      addFolder(scripts, entry ->
-      {
-        final name = entry.substr(0, entry.lastIndexOf('.'));
-        return !registeredSongs.exists(name) && !StringTools.startsWith(name, 'song-') && !StringTools.startsWith(name, 'stage-');
-      });
-      addFolder(Path.join([scripts, 'lua']), entry -> StringTools.endsWith(entry, '.lua'));
-      addFolder(Path.join([scripts, 'luag']), entry -> StringTools.endsWith(entry, '.luag'));
-    }
-    for (root in roots)
-    {
-      final scripts = Path.join([root, 'scripts']);
-      final songFolders = [Path.join([root, 'songs', songId]), Path.join([root, 'data', 'songs', songId]),
-        Path.join([root, 'gameplay', 'songs', songId]), Path.join([scripts, 'songs', songId])];
-      trace('[LuaScriptManager] Searching ${songId} scripts in ${songFolders.join(", ")} and ${scripts}');
-      for (name in [songId, 'song-' + songId])
-      {
-        add(Path.join([scripts, name + '.luag']));
-        add(Path.join([scripts, name + '.lua']));
-      }
-      for (folder in songFolders) addFolder(folder);
-    }
+    final game = PlayState.instance;
+    final stage = game?.currentStage;
+    final characters = stage == null ? [] : [for (character in [stage.getBoyfriend(), stage.getDad(), stage.getGirlfriend()])
+      if (character != null) character.characterId];
+    final paths = luaslice.script.ScriptDiscovery.luaGameplayScripts(scriptRoots(), songId,
+      funkin.data.song.SongRegistry.instance.listEntryIds(), 'assets/scripts/engine', game?.currentStageId, characters);
     trace('[LuaScriptManager] Found ${paths.length} gameplay script(s) for ${songId}');
     return paths;
   }
@@ -1090,8 +1081,7 @@ private final class LuaScriptManagerImpl
     for (sound in sounds) sound.destroy();
     sounds.clear();
 
-    var playState = PlayState.instance;
-    var hostState = playState != null ? playState : FlxG.state;
+    var hostState = getHostState();
 
     for (sprite in sprites)
     {
@@ -1197,6 +1187,7 @@ private final class LuaScriptManagerImpl
     setGlobal('combo', Highscore.tallies.combo);
     setGlobal('botPlay', playState?.isBotPlayMode ?? false);
     setGlobal('practice', playState?.isPracticeMode ?? false);
+    setGlobal('isOnline', luaslice.online.OnlineMatch.active);
   }
 
   function setGlobal(name:String, value:Dynamic):Void
@@ -2024,21 +2015,21 @@ private final class LuaScriptManagerImpl
   static function lua_addObjectToState(L:cpp.RawPointer<Lua_State>):Int
   {
     var manager = current();
-    var playState = PlayState.instance;
+    var playState = manager?.getHostState();
     if (manager == null || playState == null) return 0;
 
     var object = manager.objects.get(readString(L, 1, ''));
     if (object == null || !Std.isOfType(object, FlxBasic)) return manager.pushReturn(L, false);
 
     playState.add(cast object);
-    playState.refresh();
+    manager.refreshHostState();
     return manager.pushReturn(L, true);
   }
 
   static function lua_removeObjectFromState(L:cpp.RawPointer<Lua_State>):Int
   {
     var manager = current();
-    var playState = PlayState.instance;
+    var playState = manager?.getHostState();
     if (manager == null || playState == null) return 0;
 
     var object = manager.objects.get(readString(L, 1, ''));
@@ -2057,7 +2048,7 @@ private final class LuaScriptManagerImpl
     var object = manager.objects.get(tag);
     if (object == null) return manager.pushReturn(L, false);
 
-    var playState = PlayState.instance;
+    var playState = manager.getHostState();
     if (playState != null && Std.isOfType(object, FlxBasic)) playState.remove(cast object, true);
     var destroy = manager.safeField(object, 'destroy');
     if (destroy != null) manager.safeCallMethod(object, destroy, []);
@@ -2780,7 +2771,7 @@ private final class LuaScriptManagerImpl
     {
       var path = Paths.file(readString(L, 1, ''));
       var assetPath = funkin.assets.Paths.file(Paths.stripLibrary(path), haxe.io.Path.extension(path), false, Paths.getLibrary(path));
-      VideoCutscene.play(assetPath);
+      PlayState.instance?.cutscenePlayer.playVideoCutscene(path, assetPath);
       return manager.pushReturn(L, true);
     }
     catch (e)
@@ -2792,25 +2783,25 @@ private final class LuaScriptManagerImpl
 
   static function lua_pauseVideo(L:cpp.RawPointer<Lua_State>):Int
   {
-    VideoCutscene.pauseVideo();
+    PlayState.instance?.cutscenePlayer.pauseCutscene();
     return 0;
   }
 
   static function lua_resumeVideo(L:cpp.RawPointer<Lua_State>):Int
   {
-    VideoCutscene.resumeVideo();
+    PlayState.instance?.cutscenePlayer.resumeCutscene();
     return 0;
   }
 
   static function lua_finishVideo(L:cpp.RawPointer<Lua_State>):Int
   {
-    VideoCutscene.finishVideo(readFloat(L, 1, 0.5));
+    PlayState.instance?.cutscenePlayer.skipCutscene();
     return 0;
   }
 
   static function lua_isVideoPlaying(L:cpp.RawPointer<Lua_State>):Int
   {
-    return current()?.pushReturn(L, VideoCutscene.isPlaying()) ?? 0;
+    return current()?.pushReturn(L, Std.isOfType(PlayState.instance?.cutscenePlayer.currentCutscene, VideoCutscene)) ?? 0;
   }
 
   static function lua_endSong(L:cpp.RawPointer<Lua_State>):Int
@@ -2865,7 +2856,7 @@ private final class LuaScriptManagerImpl
   static function lua_addSprite(L:cpp.RawPointer<Lua_State>):Int
   {
     var manager = current();
-    var playState = PlayState.instance;
+    var playState = manager?.getHostState();
     if (manager == null || playState == null) return 0;
 
     var tag = readString(L, 1, '');
@@ -2895,7 +2886,7 @@ private final class LuaScriptManagerImpl
     manager.applyCamera(sprite, camera);
     manager.sprites.set(tag, sprite);
     playState.add(sprite);
-    playState.refresh();
+    manager.refreshHostState();
 
     return manager.pushReturn(L, true);
   }
@@ -2903,7 +2894,7 @@ private final class LuaScriptManagerImpl
   static function lua_addAnimatedSpriteAlias(L:cpp.RawPointer<Lua_State>):Int
   {
     var manager = current();
-    var playState = PlayState.instance;
+    var playState = manager?.getHostState();
     if (manager == null || playState == null) return 0;
 
     var tag = readString(L, 1, '');
@@ -2927,7 +2918,7 @@ private final class LuaScriptManagerImpl
     manager.applyCamera(sprite, readString(L, 5, 'game'));
     manager.sprites.set(tag, sprite);
     playState.add(sprite);
-    playState.refresh();
+    manager.refreshHostState();
     return manager.pushReturn(L, true);
   }
 
@@ -2944,7 +2935,7 @@ private final class LuaScriptManagerImpl
   static function createSpriteFromLua(L:cpp.RawPointer<Lua_State>, animated:Bool):Int
   {
     var manager = current();
-    var playState = PlayState.instance;
+    var playState = manager?.getHostState();
     if (manager == null || playState == null) return 0;
 
     var tag = readString(L, 1, '');
@@ -2968,14 +2959,14 @@ private final class LuaScriptManagerImpl
     manager.applyCamera(sprite, readString(L, 5, 'game'));
     manager.sprites.set(tag, sprite);
     playState.add(sprite);
-    playState.refresh();
+    manager.refreshHostState();
     return manager.pushReturn(L, true);
   }
 
   static function lua_makeSolidSprite(L:cpp.RawPointer<Lua_State>):Int
   {
     var manager = current();
-    var playState = PlayState.instance;
+    var playState = manager?.getHostState();
     if (manager == null || playState == null) return 0;
 
     var tag = readString(L, 1, '');
@@ -3005,7 +2996,7 @@ private final class LuaScriptManagerImpl
     manager.applyCamera(sprite, camera);
     manager.sprites.set(tag, sprite);
     playState.add(sprite);
-    playState.refresh();
+    manager.refreshHostState();
 
     return manager.pushReturn(L, true);
   }
@@ -3013,7 +3004,7 @@ private final class LuaScriptManagerImpl
   static function lua_makeGraphicAlias(L:cpp.RawPointer<Lua_State>):Int
   {
     var manager = current();
-    var playState = PlayState.instance;
+    var playState = manager?.getHostState();
     if (manager == null || playState == null) return 0;
 
     var tag = readString(L, 1, '');
@@ -3036,7 +3027,7 @@ private final class LuaScriptManagerImpl
       trace('[LuaScriptManager] makeGraphic failed: ${e}');
       return manager.pushReturn(L, false);
     }
-    playState.refresh();
+    manager.refreshHostState();
     return manager.pushReturn(L, true);
   }
 
@@ -3062,7 +3053,7 @@ private final class LuaScriptManagerImpl
   static function lua_addText(L:cpp.RawPointer<Lua_State>):Int
   {
     var manager = current();
-    var playState = PlayState.instance;
+    var playState = manager?.getHostState();
     if (manager == null || playState == null) return 0;
 
     var tag = readString(L, 1, '');
@@ -3077,14 +3068,14 @@ private final class LuaScriptManagerImpl
     if (resolved != null) text.cameras = [resolved];
     manager.texts.set(tag, text);
     playState.add(text);
-    playState.refresh();
+    manager.refreshHostState();
     return manager.pushReturn(L, true);
   }
 
   static function lua_makeLuaTextAlias(L:cpp.RawPointer<Lua_State>):Int
   {
     var manager = current();
-    var playState = PlayState.instance;
+    var playState = manager?.getHostState();
     if (manager == null || playState == null) return 0;
 
     var tag = readString(L, 1, '');
@@ -3098,7 +3089,7 @@ private final class LuaScriptManagerImpl
     if (resolved != null) text.cameras = [resolved];
     manager.texts.set(tag, text);
     playState.add(text);
-    playState.refresh();
+    manager.refreshHostState();
     return manager.pushReturn(L, true);
   }
 
@@ -4141,7 +4132,7 @@ private final class LuaScriptManagerImpl
     var sprite = sprites.get(tag);
     if (sprite == null) return false;
 
-    PlayState.instance?.remove(sprite, true);
+    getHostState()?.remove(sprite, true);
     sprite.destroy();
     sprites.remove(tag);
     return true;
@@ -4152,7 +4143,7 @@ private final class LuaScriptManagerImpl
     var text = texts.get(tag);
     if (text == null) return false;
 
-    PlayState.instance?.remove(text, true);
+    getHostState()?.remove(text, true);
     text.destroy();
     texts.remove(tag);
     return true;
@@ -4325,7 +4316,8 @@ private final class LuaScriptManagerImpl
 
     return switch (root)
     {
-      case null | '' | 'playState' | 'state': playState;
+      case null | '' | 'state': getHostState();
+      case 'playState': playState;
       case 'FlxG': FlxG;
       case 'sound' | 'FlxG.sound': FlxG.sound;
       case 'music' | 'FlxG.sound.music': FlxG.sound.music;
@@ -4357,7 +4349,7 @@ private final class LuaScriptManagerImpl
         else
         {
           var text = texts.get(root);
-          if (text != null) text else objects.get(root) ?? safeGetProperty(playState, root);
+          if (text != null) text else objects.get(root) ?? safeGetProperty(getHostState(), root);
         }
     }
   }

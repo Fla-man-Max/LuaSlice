@@ -51,6 +51,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
   }
 
   public var camZoom(get, never):Float;
+  public var camSpeed(get, never):Float;
   var diagnosticPreviewOwned:Bool = false;
 
   function get_camZoom():Float
@@ -58,9 +59,24 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
     return _data?.cameraZoom ?? 1.0;
   }
 
+  function get_camSpeed():Float
+  {
+    return _data?.cameraSpeed ?? 1.0;
+  }
+
   var namedProps:Map<String, StageProp> = new Map<String, StageProp>();
   var characters:Map<String, BaseCharacter> = new Map<String, BaseCharacter>();
   var boppers:Array<Bopper> = new Array<Bopper>();
+
+  /**
+   * The sprite built for each of the stage data's props, in the same order. `null` where a prop couldn't be built.
+   */
+  public var dataPropSprites:Array<Null<StageProp>> = [];
+
+  /**
+   * A custom function that can be set to override the default prop loading behavior.
+   */
+  public static var customPropLoader:Null<(StageProp, StageDataProp) -> Bool> = null;
 
   /**
    * Retrieve a list of all the asset paths required to load the stage.
@@ -163,7 +179,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
     super();
 
     this.id = id;
-    _data = _fetchData(id);
+    _data = params?.data ?? _fetchData(id);
 
     if (_data == null)
     {
@@ -183,6 +199,8 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
     debugIconGroup.visible = false;
     debugIconGroup.zIndex = 1000000;
   }
+
+  public var songEvents:Null<Array<funkin.data.song.SongData.SongEventData>> = null;
 
   /**
    * Called by the camera editor to reset the event state.
@@ -265,6 +283,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
     log('Building stage "${this.id}" for display...');
 
     this.debugIconGroup = new FlxSpriteGroup();
+    dataPropSprites = [];
 
     for (dataProp in _data.props)
     {
@@ -285,7 +304,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
       if (isAnimated)
       {
         // Initalize sprite frames.
-        switch (dataProp.animType)
+        if (!(customPropLoader != null && customPropLoader(propSprite, dataProp))) switch (dataProp.animType)
         {
           case 'packer':
             var packerPath:String = funkin.assets.Paths.formatRelative(dataProp.assetPath, 'gameplay/stages/$id', Constants.EXT_IMAGE);
@@ -318,7 +337,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
       {
         // Initalize static sprite.
         var assetPath:String = funkin.assets.Paths.formatRelative(dataProp.assetPath, 'gameplay/stages/$id', 'png');
-        propSprite.loadTexture(assetPath);
+        if (!(customPropLoader != null && customPropLoader(propSprite, dataProp))) propSprite.loadTexture(assetPath);
 
         // Disables calls to update() for a performance boost.
         propSprite.active = false;
@@ -328,6 +347,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
       {
         @:privateAccess
         log(' ERROR '.error() + ' Could not build texture for prop. Check the asset path (assets/${dataProp.assetPath}).');
+        dataPropSprites.push(null);
         continue;
       }
 
@@ -412,6 +432,8 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
         cast(propSprite, Bopper).playAnimation(dataProp.startingAnimation);
       }
 
+      dataPropSprites.push(propSprite);
+
       if (Std.isOfType(propSprite, BaseCharacter))
       {
         // Character stuff.
@@ -458,10 +480,10 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
    * Refreshes the stage, by redoing the render order of all props.
    * It does this based on the `zIndex` of each prop.
    */
-  public function refresh():Void
+  public override function refresh():Void
   {
     // loop over and reapply vcam
-    forEachAlive(function(prop:FlxSprite)
+    forEachAlive((prop:FlxSprite) ->
     {
       if (Std.isOfType(prop, FunkinSprite))
       {
@@ -484,7 +506,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
       }
     });
 
-    sort(SortUtil.byZIndex, FlxSort.ASCENDING);
+    super.refresh();
   }
 
   /**
@@ -878,6 +900,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
       }
     }
     namedProps.clear();
+    dataPropSprites = [];
 
     for (char in this.characters)
     {
@@ -1050,6 +1073,10 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
   }
 
   public function onSongEvent(event:SongEventScriptEvent)
+  {
+  }
+
+  public function onCustomEvent(event:CustomEventScriptEvent)
   {
   }
 

@@ -1,5 +1,38 @@
 # LuaSlice Lua API
 
+## Online 1v1 — 2026-12-07
+
+Scripts can react to online matches. Each player plays the song on their own, and the scores are shared while you play.
+
+- `isOnline` is a global that is `true` while an online song is playing and `false` everywhere else. The game sets it again before every hook, so changing it from Lua does nothing.
+- `onOnlineConnect()` runs when the game connects to the online server (state scripts of the lobby) and again when an online song starts (song scripts).
+- `onOnlineDisconnect(reason)` runs when the other player leaves or the connection drops. `reason` is `"quit"` (they quit from the pause menu), `"left"` (they left the room), `"disconnected"` (their connection dropped) or `"connection"` (your own connection to the server dropped).
+- `onOpponentScore(score, accuracy, combo, misses)` runs about 10 times a second during an online song, every time the other player's numbers arrive. `accuracy` is a percent from 0 to 100.
+- `onOnlineMatchEnd(won)` runs on the results screen once both results are known. `won` is `true` when you won and `false` when you lost or it was a draw.
+
+Botplay and practice mode are always off in online songs, so `setBotplay` and `setPracticeMode` do nothing there.
+
+```lua
+function onOpponentScore(theirScore, accuracy, combo, misses)
+  if isOnline and theirScore > score then
+    debugPrint('They are ahead!')
+  end
+end
+
+function onOnlineMatchEnd(won)
+  debugPrint(won and 'GG, you won' or 'GG')
+end
+```
+
+## Shader uniforms — 2026-11-29
+
+A shader loaded from Lua can use these uniforms. The game fills them in from the song, the same way it does for `time`, so you don't set them yourself:
+
+- `iBeat`, `uBeat` or `u_beat` is the current beat.
+- `iStep`, `uStep` or `u_step` is the current step.
+- `iBPM`, `uBPM` or `u_bpm` is the song's BPM.
+- `u_time` and `iGlobalTime` work like `time`.
+
 ## Scripting events — 2026-10-20
 
 Gameplay and menu events reach the original Lua API through `onEvent(type, payload)` and their named hooks, including note, song, countdown, pause and dialogue callbacks. Beat, step and focus hooks retain their existing arguments and are not dispatched twice. Payloads contain plain data rather than live scene objects; arrays and string-keyed Maps are copied, and cyclic/deep values are limited.
@@ -53,7 +86,7 @@ class SmallSenpai extends SparrowCharacter
 
 ## Native scripting update — 2026-09-28
 
-Windows and Android use LuaJIT through `hxluajit` and `hxluajit-wrapper`. The old/raw API, Psych-style aliases, and LuaSlice helpers remain supported. Helpers do not require a new language or rewritten scripts. `.lua` stays isolated, `.luag` keeps its shared environment, and the separate Psych `.luap`/`.luapg` loader keeps its existing rules. NxScript is unchanged.
+Windows, Linux and Android use LuaJIT through `hxluajit` and `hxluajit-wrapper`. The old/raw API, Psych-style aliases, and LuaSlice helpers remain supported. Helpers do not require a new language or rewritten scripts. `.lua` stays isolated, `.luag` keeps its shared environment, and the separate Psych `.luap`/`.luapg` loader keeps its existing rules. NxScript is unchanged.
 
 ### Properties: all three styles work
 
@@ -209,9 +242,22 @@ On Windows and Linux, `mods/` is next to the game executable. On Android, it's u
 - `mods/<mod name>/songs/SongId/script.luag`
 - `mods/<mod name>/data/songs/SongId/script.lua`
 - `mods/<mod name>/data/songs/SongId/script.luag`
+- `mods/<mod name>/gameplay/songs/SongId/script.lua`
+- `mods/<mod name>/gameplay/songs/SongId/script.luag`
+- `mods/<mod name>/scripts/songs/SongId/script.lua`
+- `mods/<mod name>/scripts/states/StateClass.lua`
+- `mods/<mod name>/scripts/states/StateClass.luag`
 - `mods/<mod name>/stages/StageId.lua`
 
-For gameplay, put a song script in `mods/<mod name>/songs/<songId>/` or `mods/<mod name>/data/songs/<songId>/` and enable the mod. The folder limits when the script runs; the extension controls its Lua environment. A `.luag` inside a song folder still only loads for that song.
+For gameplay, use `mods/<mod name>/gameplay/songs/<songId>/` and enable the mod. The older `songs/<songId>/`, `data/songs/<songId>/` and `scripts/songs/<songId>/` locations also work. Matching filenames load once: mod priority comes first, then the Preview 4 folder within the same mod. The folder limits when the script runs; the extension controls its Lua environment. A `.luag` inside a song folder still only loads for that song.
+
+Independent mods each keep their generic global scripts. Inside one mod, `scripts/global.lua` takes precedence over the legacy root `global.lua` alias; the same applies to `.luag`. Character-prefixed scripts only run for that character, not as generic globals.
+
+Menu and class-scoped state scripts also run for each enabled mod, in mod order. Within one mod, the canonical class path wins over its legacy aliases. A disabled mod named `scripts` is not treated as the loose `mods/scripts` directory.
+
+Shared `.luag` helpers are also discovered outside songs. Files in `scripts/menu`, `scripts/options`, `scripts/freeplay`, `scripts/story` and `scripts/results` belong to those screens. Class scripts use `scripts/states/<ClassName>.lua` or `.luag`; `PlayState` scripts use the gameplay manager, not a second menu manager.
+
+`onCreatePost` runs after the screen is created. Use it when accessing built-in menu items. Lua-created sprites, text and menus belong to the screen that loaded the script and are removed with it. Shared variables belong to that manager's lifetime; changing screens creates a new environment rather than preserving arbitrary Lua globals forever.
 
 ### SScript And NxScript Folders
 
@@ -489,6 +535,7 @@ Saved parameter names remain `target`, `animation`, and `force`. Older charts us
 - `combo`
 - `botPlay`
 - `practice`
+- `isOnline`
 
 ## Hooks
 - Lifecycle: `onCreate`, `onReload`, `onUpdate`, `onDestroy`, `onAdded`
@@ -498,6 +545,7 @@ Saved parameter names remain `target`, `animation`, and `force`. Older charts us
 - Events: `onEvent`, `onCreateEvent`, `onUpdateEvent`, `onDestroyEvent`, `onSongEvent`
 - State: `onStateCreate`, `onStateChangeBegin`, `onStateChangeEnd`, `onSubStateOpenBegin`, `onSubStateOpenEnd`, `onSubStateCloseBegin`, `onSubStateCloseEnd`
 - Gameplay: `onPause`, `onResume`, `onGameOver`
+- Online: `onOnlineConnect`, `onOnlineDisconnect`, `onOpponentScore`, `onOnlineMatchEnd`
 - Input: `onKeyDown`, `onKeyUp`, `onFocusGained`, `onFocusLost`
 - Dialogue: `onDialogueStart`, `onDialogueLine`, `onDialogueCompleteLine`, `onDialogueSkip`, `onDialogueEnd`
 - Completion: `onTweenCompleted`, `onTimerCompleted`

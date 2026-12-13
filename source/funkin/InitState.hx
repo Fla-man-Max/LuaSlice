@@ -1,5 +1,8 @@
 package funkin;
 
+#if FEATURE_STAGE_EDITOR
+import funkin.ui.debug.stageeditor.StageEditorState;
+#end
 import funkin.ui.debug.cameraeditor.CameraEditorState;
 import flixel.addons.transition.FlxTransitionableState;
 import flixel.addons.transition.FlxTransitionSprite.GraphicTransTileDiamond;
@@ -31,7 +34,6 @@ import funkin.data.character.CharacterRegistry;
 import funkin.play.notes.notekind.NoteKindManager;
 import funkin.play.PlayStatePlaylist;
 import funkin.ui.debug.charting.ChartEditorState;
-import funkin.ui.debug.stageeditor.StageEditorState;
 import funkin.ui.title.TitleState;
 import funkin.ui.title.LuaSliceUpdateState;
 import funkin.ui.transition.Transition;
@@ -81,8 +83,7 @@ class InitState extends FlxState
       Preferences.init();
       PlayerSettings.init();
       FlxG.switchState(() -> new funkin.ui.options.ModPhotosensitivityWarningState(() -> {
-        funkin.modding.PolymodHandler.resumeAfterVisualWarning();
-        FlxG.switchState(() -> new InitState());
+        funkin.modding.PolymodHandler.resumeAfterVisualWarning(() -> FlxG.switchState(() -> new InitState()));
       }));
       return;
     }
@@ -100,6 +101,9 @@ class InitState extends FlxState
     // Load player options from save data.
     // Flixel has already loaded the save data, so we can just use it.
     Preferences.init();
+    #if FEATURE_HAXEUI
+    luaslice.ui.EditorAccent.init();
+    #end
 
     // Load controls from save data.
     PlayerSettings.init();
@@ -170,8 +174,6 @@ class InitState extends FlxState
       funkin.util.mobile.FNFLoaderProvider.init();
       #end
 
-      SongEventHelper.generateEaseGraphsBitmaps();
-
       // This ain't a pixel art game! (most of the time)
       FlxSprite.defaultAntialiasing = true;
 
@@ -201,20 +203,6 @@ class InitState extends FlxState
 
       setupFlixelDebug();
 
-      // SDL for some reason enables VSync on focus lost/gained in Android
-      // Since we don't really need VSync on Android we're gonna forcefully disable it on these signals for now
-      // This is fixed on SDL3 from what I've heared but that doodoo isn't working poperly for Android
-      #if android
-      FlxG.signals.focusLost.add(function()
-      {
-        WindowUtil.setVSyncMode(lime.ui.WindowVSyncMode.OFF);
-      });
-      FlxG.signals.focusGained.add(function()
-      {
-        WindowUtil.setVSyncMode(lime.ui.WindowVSyncMode.OFF);
-      });
-      #end
-
       //
       // NEWGROUNDS API SETUP
       //
@@ -226,6 +214,7 @@ class InitState extends FlxState
       FlxG.signals.focusLost.add(onLostFocus);
       FlxG.signals.focusGained.add(onGainFocus);
       #end
+
       //
       // ANDROID SETUP
       //
@@ -239,6 +228,7 @@ class InitState extends FlxState
       // Plugins provide a useful interface for globally active Flixel objects,
       // that receive update events regardless of the current state.
       // TODO: Move scripted Module behavior to a Flixel plugin.
+      FlxG.plugins.drawOnTop = true;
       #if FEATURE_DEBUG_FUNCTIONS
       funkin.util.plugins.MemoryGCPlugin.initialize();
       #end
@@ -262,6 +252,7 @@ class InitState extends FlxState
       funkin.touch.input.ControlsHandler.initInputTrackers();
       #end
       funkin.util.plugins.SidePanelPlugin.initialize();
+      funkin.util.plugins.PerfRecorderPlugin.initialize();
 
       _coreInitialized = true;
     }
@@ -352,22 +343,10 @@ class InitState extends FlxState
       assetQuery: funkin.ui.debug.dialogue.ConversationDebugState.queryAssets,
       transition: None
     });
-    #elseif ANIMATE
-    // -DANIMATE
-    Transition.switchState(() -> new funkin.ui.debug.anim.FlxAnimateTest(), {
-      assetQuery: funkin.ui.debug.anim.FlxAnimateTest.queryAssets,
-      transition: None
-    });
     #elseif CHARTING
     // -DCHARTING
     Transition.switchState(() -> new funkin.ui.debug.charting.ChartEditorState(), {
       assetQuery: funkin.ui.debug.charting.ChartEditorState.queryAssets,
-      transition: None
-    });
-    #elseif STAGING
-    // -DSTAGING
-    Transition.switchState(() -> new funkin.ui.debug.stageeditor.StageEditorState(), {
-      assetQuery: funkin.ui.debug.stageeditor.StageEditorState.queryAssets,
       transition: None
     });
     #elseif EYESOFGOD
@@ -408,12 +387,6 @@ class InitState extends FlxState
     };
     Transition.switchState(() -> new funkin.play.ResultState(params), {
       assetQuery: funkin.play.ResultState.queryAssets(_, params),
-      transition: None
-    });
-    #elseif ANIMDEBUG
-    // -DANIMDEBUG
-    Transition.switchState(() -> new funkin.ui.debug.anim.DebugBoundingState(), {
-      assetQuery: Transition.NO_ASSETS,
       transition: None
     });
     #elseif LATENCY

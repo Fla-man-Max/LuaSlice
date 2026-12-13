@@ -72,6 +72,10 @@ class Nametag extends FunkinSprite
 
     if (!playMosaicSequence) return;
 
+    flixel.tweens.FlxTween.cancelTweensOf(scale);
+    scale.set(0.88, 0.88);
+    flixel.tweens.FlxTween.tween(scale, {x: 0.77, y: 0.77}, 0.35, {ease: flixel.tweens.FlxEase.backOut});
+
     shaderEffect();
 
     // Delay the shader effect by a bit to prevent lag.

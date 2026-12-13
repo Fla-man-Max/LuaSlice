@@ -1,0 +1,32 @@
+import flixel.FlxG;
+import funkin.modding.module.Module;
+import funkin.ui.MusicBeatSubState;
+
+class LuaSubStateRegression extends Module
+{
+  var elapsed = 0.0;
+  var checked = false;
+
+  public function new() { super('lua-substate-regression', 500); }
+
+  override function onUpdate(event)
+  {
+    if (checked) return;
+    elapsed += event.elapsed;
+    if (elapsed < 2) return;
+    checked = true;
+    var rootCount = FlxG.state.members.length;
+    var owner = new MusicBeatSubState();
+    owner.create();
+    owner.update(0.25);
+    var ownedText = false;
+    for (item in owner.members)
+      if (item != null && Reflect.field(item, 'text') == 'Substate ownership regression') ownedText = true;
+    if (!ownedText) throw 'Original Lua substate lifecycle did not create its owned text';
+    if (owner.persistentUpdate != true) throw 'Lua state properties resolved against the wrong owner';
+    if (FlxG.state.members.length != rootCount) throw 'Substate Lua objects leaked into the parent state';
+    owner.destroy();
+    if (FlxG.state.members.length != rootCount) throw 'Destroying a Lua substate changed the parent state';
+    trace('LUA_SUBSTATE_REGRESSION_OK');
+  }
+}

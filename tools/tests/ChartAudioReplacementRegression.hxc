@@ -1,0 +1,71 @@
+import flixel.FlxG;
+import funkin.modding.module.Module;
+import funkin.ui.debug.charting.ChartEditorState;
+import funkin.ui.debug.charting.handlers.chart.ChartEditorImportExportHandler as NativeImport;
+import funkin.ui.debug.charting.handlers.audio.ChartEditorAudioHandler as NativeAudio;
+
+class ChartAudioReplacementRegression extends Module
+{
+  var phase = 0;
+  var elapsed = 0.0;
+
+  public function new() { super('chart-audio-replacement-regression', 500); }
+
+  override function onUpdate(event)
+  {
+    elapsed += event.elapsed;
+    if (phase == 0 && elapsed > 2)
+    {
+      phase = 1;
+      elapsed = 0;
+      FlxG.autoPause = false;
+      FlxG.switchState(() -> new ChartEditorState({loadFromTemplate: 'tutorial'}));
+    }
+    else if (phase == 1 && elapsed > 2 && Std.isOfType(FlxG.state, ChartEditorState))
+    {
+      phase = 2;
+      var editor = FlxG.state;
+      var oldVoices = editor.audioVocalTrackGroup.members.filter(voice -> voice != null);
+      if (oldVoices.length == 0) throw 'Tutorial vocal fixture did not load';
+      var oldVoiceSounds = oldVoices.map(voice -> Reflect.field(voice, '_sound'));
+      NativeAudio.refreshVocals(editor);
+      for (i in 0...oldVoices.length)
+        if (oldVoices[i].exists && Reflect.field(oldVoices[i], '_sound') == oldVoiceSounds[i])
+          throw 'Refreshing chart vocals retained the old vocal sound';
+      for (voice in editor.audioVocalTrackGroup.members)
+        if (voice != null && !FlxG.sound.list.members.contains(voice))
+          throw 'A recycled vocal sound was detached from normal sound updates';
+      var oldTrack = editor.audioInstTrack;
+      if (oldTrack == null || !oldTrack.exists) throw 'Tutorial instrumental fixture did not load';
+      var oldSound = Reflect.field(oldTrack, '_sound');
+      NativeImport.loadSongFromFNFCData(editor, {
+        songMetadatas: editor.songMetadata,
+        songChartDatas: editor.songChartData,
+        manifest: editor.songManifestData,
+        instrumentals: editor.audioInstTrackData.copy(),
+        vocals: editor.audioVocalTrackData.copy()
+      });
+      if (oldTrack.exists && Reflect.field(oldTrack, '_sound') == oldSound)
+        throw 'Replacing chart audio retained the old instrumental sound';
+      if (editor.audioInstTrack == null) throw 'Replacement instrumental did not load';
+      var instrumentals = editor.audioInstTrackData;
+      var vocals = editor.audioVocalTrackData;
+      var keys = [for (key in instrumentals.keys()) key];
+      var voiceKeys = [for (key in vocals.keys()) key];
+      if (keys.length == 0) throw 'Instrumental bytes fixture is empty';
+      NativeImport.loadSongFromFNFCData(editor, {
+        songMetadatas: editor.songMetadata,
+        songChartDatas: editor.songChartData,
+        manifest: editor.songManifestData,
+        instrumentals: instrumentals,
+        vocals: vocals
+      });
+      for (key in keys)
+        if (!editor.audioInstTrackData.exists(key)) throw 'Replacing a chart erased shared instrumental bytes';
+      for (key in voiceKeys)
+        if (!editor.audioVocalTrackData.exists(key)) throw 'Replacing a chart erased shared vocal bytes';
+      if (editor.audioInstTrack == null) throw 'Shared-map replacement could not load its instrumental';
+      trace('CHART_AUDIO_REPLACEMENT_OK');
+    }
+  }
+}

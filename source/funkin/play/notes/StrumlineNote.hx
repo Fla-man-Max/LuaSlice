@@ -47,6 +47,19 @@ class StrumlineNote extends FunkinSprite
    */
   var confirmHoldTimer:Float = -1;
 
+  var rgbStyle:Null<NoteStyle> = null;
+
+  var lastHitTick:Float = -100000;
+
+  public var hitHeld:Bool = false;
+
+  var lastSustainTick:Float = -100000;
+
+  public function isPlayingConfirm():Bool
+  {
+    return isPlayer && getCurrentAnimation() == 'confirm';
+  }
+
   public function new(noteStyle:NoteStyle, isPlayer:Bool, direction:NoteDirection)
   {
     super(0, 0);
@@ -71,15 +84,26 @@ class StrumlineNote extends FunkinSprite
 
   function onAnimationFinished(name:String):Void
   {
-    // Run a timer before we stop playing the confirm animation.
-    // On player, this allows holding the confirm key to fall back to press.
-    if (isPlayer && name == 'confirm')
+    if (name == 'confirm') endConfirm();
+  }
+
+  function endConfirm():Void
+  {
+    if (!isPlayer || getCurrentAnimation() != 'confirm' || FlxG.game.ticks - lastSustainTick <= 100) return;
+
+    if (hitHeld)
     {
-      confirmHoldTimer = 0;
+      this.active = true;
+      this.playAnimation('press', true);
+      this.animation.curAnim.pause();
+    }
+    else
+    {
+      playStatic();
     }
   }
 
-  override function update(elapsed:Float)
+  override function update(elapsed:Float):Void
   {
     super.update(elapsed);
 
@@ -108,7 +132,10 @@ class StrumlineNote extends FunkinSprite
     }
 
     noteStyle.applyStrumlineFrames(this);
-    noteStyle.applyStrumlineAnimations(this, this.direction);
+    noteStyle.applyStrumlineAnimations(this, this.direction, noteStyle.getStrumlineRenderType());
+
+    rgbStyle = noteStyle.isRgb() ? noteStyle : null;
+    angle = rgbStyle != null ? NoteRgb.angleFor(this.direction) : 0;
 
     var scale = noteStyle.getStrumlineScale();
     this.scale.set(scale, scale);
@@ -122,6 +149,8 @@ class StrumlineNote extends FunkinSprite
   {
     this.animation.play(name, force, reversed, startFrame);
 
+    if (rgbStyle != null) this.shader = name == 'static' ? null : NoteRgb.shaderFor(direction, rgbStyle);
+
     centerOffsets();
     centerOrigin();
   }
@@ -134,18 +163,35 @@ class StrumlineNote extends FunkinSprite
 
   public function playPress():Void
   {
+    hitHeld = false;
     this.active = (forceActive || isAnimationDynamic('press'));
     this.playAnimation('press', true);
   }
 
   public function playConfirm():Void
   {
+    lastHitTick = FlxG.game.ticks;
+    hitHeld = true;
     this.active = (forceActive || isAnimationDynamic('confirm'));
     this.playAnimation('confirm', true);
 
     // On opponent, run a timer to stop playing the confirm animation.
     // On player, stop the timer to avoid stopping the confirm animation earlier.
     confirmHoldTimer = isPlayer ? -1 : 0;
+  }
+
+  public function msSinceHit():Float
+  {
+    return FlxG.game.ticks - lastHitTick;
+  }
+
+  public function playPressHeld():Void
+  {
+    confirmHoldTimer = -1;
+
+    var press = this.animation.getByName('press');
+    this.active = (forceActive || isAnimationDynamic('press'));
+    this.playAnimation('press', true, false, press != null ? press.numFrames - 1 : 0);
   }
 
   public function isConfirm():Bool
@@ -156,6 +202,7 @@ class StrumlineNote extends FunkinSprite
   public function holdConfirm():Void
   {
     this.active = true;
+    lastSustainTick = FlxG.game.ticks;
 
     if (getCurrentAnimation() == "confirm-hold")
     {

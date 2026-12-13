@@ -1,0 +1,38 @@
+import flixel.FlxG;
+import funkin.modding.module.Module;
+import funkin.ui.mainmenu.MainMenuState;
+import luaslice.lua.LuaScriptManager;
+
+class ScriptMenuRegression extends Module
+{
+  var checked = false;
+
+  public function new() { super('script-menu-regression', 500); }
+
+  override function onUpdate(event)
+  {
+    if (checked || FlxG.state == null) return;
+    checked = true;
+    var manager = null;
+    try
+    {
+      var menu = new MainMenuState(true);
+      if (Reflect.field(menu, 'addLuaMenuItem') == null) throw 'Lua Main Menu integration is missing';
+      manager = LuaScriptManager.loadClassScriptsForState(menu);
+      if (manager == null) throw 'Global/menu Lua scripts were not discovered for MainMenuState';
+      if (manager.getLoadedScriptCount() != 4) throw 'Expected four logical menu scripts, got ' + manager.getLoadedScriptCount();
+      manager.callHook('onCustom', ['script-menu-probe']);
+      manager.callHook('onCreate', []);
+      manager.callHook('onUpdate', [0.25]);
+      manager.callHook('onDestroy', []);
+      manager.destroy();
+      manager = null;
+      trace('SCRIPT_MENU_REGRESSION_OK');
+    }
+    catch (error:Dynamic)
+    {
+      if (manager != null) manager.destroy();
+      trace('SCRIPT_MENU_REGRESSION_FAILED: ' + error);
+    }
+  }
+}

@@ -35,10 +35,7 @@ import funkin.util.SwipeUtil;
 import funkin.util.TouchUtil;
 import funkin.util.WindowUtil;
 import funkin.ui.transition.Transition;
-#if FEATURE_DEBUG_MENU
-import funkin.ui.debug.DebugMenuSubState;
-#end
-
+import funkin.ui.transition.Transition.FlxTransition;
 #if FEATURE_DISCORD_RPC
 import funkin.api.discord.DiscordClient;
 #end
@@ -77,9 +74,25 @@ class MainMenuState extends MusicBeatState
   var modsButton:Null<FunkinModsButton>;
   #end
   #end
+  #if !mobile
+  var pcOptionsButton:Null<FlxSprite>;
+  var pcOptionsHeld:Bool = false;
+  var pcOptionsSelected:Bool = false;
+  #end
+  var menuSlotCenters:Array<Float> = [];
   var overrideMusic:Bool = false;
   var uiStateMachine:UIStateMachine = new UIStateMachine();
   var canInteract(get, never):Bool;
+  // Temp bandaid
+  var ignoreFrames:Int = 0;
+
+  // this menu sucks dude
+
+  function samplePanelOpen():Void
+  {
+    if (QuickPanelState.instance?.isOpen ?? false) ignoreFrames = 3;
+    else if (ignoreFrames > 0) ignoreFrames--;
+  }
 
   function get_canInteract():Bool
   {
@@ -110,6 +123,8 @@ class MainMenuState extends MusicBeatState
 
   override function create():Void
   {
+    smoothTransition = true;
+    FlxG.camera.bgColor = 0xFF000000;
     #if FEATURE_DISCORD_RPC
     DiscordClient.instance.setPresence({
       state: "In the Menus",
@@ -157,6 +172,10 @@ class MainMenuState extends MusicBeatState
     if (magenta != null) magenta.visible = false;
 
     if (Preferences.flashingLights) add(magenta);
+
+    final slant:funkin.ui.mainmenu.MenuSlant = new funkin.ui.mainmenu.MenuSlant(0, 0, Std.int(443 * FlxG.width / 1280), FlxG.height);
+    slant.scrollFactor.set();
+    add(slant);
 
     menuItems = new MenuTypedList<AtlasMenuItem>();
     add(menuItems);
@@ -238,7 +257,7 @@ class MainMenuState extends MusicBeatState
       });
     }
 
-    if (#if mobile ControlsHandler.usingExternalInputDevice #else true #end)
+    if (#if mobile ControlsHandler.usingExternalInputDevice #else false #end)
     {
       createMenuItem('options', 'ui/main-menu/items/options', goOptions);
     }
@@ -248,19 +267,24 @@ class MainMenuState extends MusicBeatState
       startExitState(() -> new funkin.ui.credits.CreditsState(), funkin.ui.credits.CreditsState.queryAssets);
     });
 
-    // Reset position of menu items.
-    final spacing:Float = 160;
-    final top:Float = (FlxG.height - (spacing * (menuItems.length - 1))) / 2;
+    layoutMenuItems();
 
     for (index => menuItem in menuItems)
     {
-      menuItem.x = FlxG.width / 2;
-      menuItem.y = top + spacing * index;
       menuItem.scrollFactor.x = #if !mobile 0.0 #else 0.4 #end; // we want a lil scroll on mobile, for the cute gyro effect
       // This one affects how much the menu items move when you scroll between them.
       menuItem.scrollFactor.y = 0.4;
 
+      #if mobile
       if (index == 1) camFollow.setPosition(menuItem.getGraphicMidpoint().x, menuItem.getGraphicMidpoint().y);
+      #end
+    }
+
+    for (index => menuItem in menuItems)
+    {
+      final targetX:Float = menuItem.x;
+      menuItem.x = -menuItem.width - 40;
+      FlxTween.tween(menuItem, {x: targetX}, 0.6, {ease: FlxEase.expoOut, startDelay: 0.05 + index * 0.08});
     }
 
     menuItems.selectItem(rememberedSelectedIndex);
@@ -317,39 +341,73 @@ class MainMenuState extends MusicBeatState
     camFollow.y = bg.getGraphicMidpoint().y;
 
     // TODO: This is absolutely disgusting but what the hell sure, fix it later -Zack
-    addBackButton(FlxG.width - 230, FlxG.height - 200, FlxColor.WHITE, goBack, 1.0);
+    final sideX:Float = FlxG.width - 230;
+    final backY:Float = FlxG.height - 200;
+    addBackButton(sideX, backY, FlxColor.WHITE, goBack, 1.0);
+    final slideButtons:Array<flixel.FlxSprite> = [];
+    if (backButton != null) slideButtons.push(backButton);
 
     if (!ControlsHandler.usingExternalInputDevice)
     {
-      addOptionsButton(35, FlxG.height - 210, goOptions);
+      addOptionsButton(sideX, backY, goOptions);
+      if (optionsButton != null)
+      {
+        optionsButton.y = backY - optionsButton.height - 20;
+        slideButtons.push(optionsButton);
+      }
     }
 
-    #if FEATURE_POLYMOD_MODS
-    final newModsButton:FunkinModsButton = new FunkinModsButton(35, 20,
-      openMobileModMenu);
-    if (camControls != null) newModsButton.cameras = [camControls];
-    modsButton = newModsButton;
-    add(newModsButton);
-    #end
+    for (index => button in slideButtons)
+    {
+      final targetX:Float = button.x;
+      button.x = FlxG.width;
+      FlxTween.tween(button, {x: targetX}, 0.6, {ease: FlxEase.expoOut, startDelay: 0.1 + index * 0.08});
+    }
 
     backButton?.onConfirmStart.add(() ->
     {
+      #if FEATURE_DEBUG_MENU
+      if (QuickPanelState.instance != null) QuickPanelState.instance.allowOpen = false;
+      #end
       uiStateMachine.transition(Interacting);
       trace('BACK: Interact Start');
     });
 
     optionsButton?.onConfirmStart.add(() ->
     {
+      #if FEATURE_DEBUG_MENU
+      if (QuickPanelState.instance != null) QuickPanelState.instance.allowOpen = false;
+      #end
       uiStateMachine.transition(Interacting);
       trace('OPTIONS: Interact Start');
     });
 
-    #if FEATURE_POLYMOD_MODS
-    modsButton?.onConfirmStart.add(() -> uiStateMachine.transition(Interacting));
     #end
+
+    #if !mobile
+    final gear:FlxSprite = new FlxSprite();
+    gear.frames = Assets.getSparrowAtlas(Paths.image('ui/main-menu/items/options-button'));
+    gear.animation.addByIndices('idle', 'options', [0], '', 24, false);
+    gear.animation.addByIndices('hold', 'options', [3], '', 24, false);
+    gear.animation.addByIndices('confirm', 'options', [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16], '', 24, false);
+    gear.animation.play('idle');
+    gear.scale.set(0.65, 0.65);
+    gear.updateHitbox();
+    gear.scrollFactor.set();
+    final gearX:Float = FlxG.width - gear.width - 40;
+    gear.setPosition(FlxG.width, FlxG.height - gear.height - 30);
+    FlxTween.tween(gear, {x: gearX}, 0.6, {ease: FlxEase.expoOut, startDelay: 0.1});
+    pcOptionsButton = gear;
+    add(gear);
     #end
 
     super.create();
+
+    #if FEATURE_DEBUG_MENU
+    funkin.util.plugins.SidePanelPlugin.requestPanel('mainmenu', false);
+    #end
+
+    FlxG.signals.postUpdate.add(samplePanelOpen);
 
     // This has to come AFTER!
     initLeftWatermarkText();
@@ -367,7 +425,7 @@ class MainMenuState extends MusicBeatState
   {
     if (leftWatermarkText == null) return;
 
-    leftWatermarkText.text = 'LuaSlice: ${Constants.LUASLICE_VERSION} | FNF: ${Constants.VERSION}';
+    leftWatermarkText.text = 'LuaSlice: ${Constants.LUASLICE_VERSION} | FNF: v0.9.0 (Preview)';
 
     #if FEATURE_NEWGROUNDS
     if (NewgroundsClient.instance.isLoggedIn())
@@ -378,16 +436,17 @@ class MainMenuState extends MusicBeatState
 
     if (rightWatermarkText == null) return;
 
-    rightWatermarkText.text += 'Mod Menu Playtest Build (v0.9 Feature Preview #3)';
+    rightWatermarkText.text += 'LuaSlice Playtest Build (v1.1 Feature Preview #3)';
   }
 
   function playMenuMusic():Void
   {
-    FunkinSound.playMusic('ui/main-menu/freaky-menu/freaky-menu', {
+    FunkinSound.playMusicTrack(funkin.assets.Paths.music('ui/main-menu/freaky-menu'), {
       overrideExisting: true,
-      restartTrack: false,
+      forceRestart: false,
       // Continue playing this music between states, until a different music track gets played.
-      persist: true
+      persist: true,
+      stream: true
     });
   }
 
@@ -402,15 +461,72 @@ class MainMenuState extends MusicBeatState
   {
     if (menuItems == null) return;
 
-    var item:AtlasMenuItem = new AtlasMenuItem(name, Assets.getSparrowAtlas(Paths.image(atlas)), callback);
+    var item:AtlasMenuItem = new AtlasMenuItem(0, 0, name, Assets.getSparrowAtlas(Paths.image(atlas)), callback);
     item.fireInstantly = fireInstantly;
     item.ID = menuItems.length;
     item.scrollFactor.set();
 
-    // Set the offset of the item so the sprite is centered on the origin.
-    item.centered = true;
     item.changeAnim('idle');
     menuItems.addItem(name, item);
+  }
+
+  static final ITEM_LEFT:Map<String, Float> = ['storymode' => 155, 'freeplay' => 155, 'credits' => 85];
+
+  function layoutMenuItems():Void
+  {
+    if (menuItems == null) return;
+    final count:Int = menuItems.length;
+    final top:Float = FlxG.height * 180 / 730;
+    final bottom:Float = FlxG.height * 550 / 730;
+    menuSlotCenters = [];
+    for (index => item in menuItems.members)
+    {
+      if (item == null) continue;
+      final name:String = item.name;
+      final left:Float = (ITEM_LEFT.get(name) ?? 120) * FlxG.width / 1286;
+      final centerY:Float = count > 1 ? top + (bottom - top) * index / (count - 1) : (top + bottom) / 2;
+      menuSlotCenters.push(centerY);
+      item.x = left;
+      item.y = centerY - item.height / 2;
+    }
+  }
+
+  function centerMenuItems():Void
+  {
+    if (menuItems == null) return;
+    for (index => item in menuItems.members)
+    {
+      if (item == null || index >= menuSlotCenters.length) continue;
+      item.y = menuSlotCenters[index] - item.height / 2;
+    }
+  }
+
+  public function addLuaMenuItem(id:String, assetPath:String, position:Int, animationName:String, target:String, callback:Void->Void):Bool
+  {
+    if (menuItems == null || id == '' || menuItems.has(id)) return false;
+    final atlas = funkin.Paths.getSparrowAtlas(assetPath);
+    if (atlas == null) return false;
+    final item = new AtlasMenuItem(0, 0, animationName == '' ? id : animationName, atlas, () ->
+    {
+      callback();
+      #if FEATURE_LUA_SCRIPTS
+      if (target != '' && !luaslice.lua.LuaStateManager.openState(target, []))
+        funkin.util.WindowUtil.showError('Lua Menu', 'Could not open state: $target');
+      #end
+    });
+    item.changeAnim('idle');
+    menuItems.addItem(id, item);
+    final index = Std.int(Math.max(0, Math.min(position, menuItems.length - 1)));
+    menuItems.members.remove(item);
+    menuItems.members.insert(index, item);
+    for (i => entry in menuItems.members)
+    {
+      if (entry == null) continue;
+      entry.ID = i;
+      entry.scrollFactor.set(0, 0.4);
+    }
+    layoutMenuItems();
+    return true;
   }
 
   var buttonGrp:Array<FlxSprite> = [];
@@ -447,6 +563,10 @@ class MainMenuState extends MusicBeatState
       modsButton?.resetCallbacks();
       #end
       #end
+
+      #if FEATURE_DEBUG_MENU
+      if (QuickPanelState.instance != null) QuickPanelState.instance.allowOpen = true;
+      #end
     }
 
     super.closeSubState();
@@ -464,6 +584,9 @@ class MainMenuState extends MusicBeatState
   function selectDonate()
   {
     WindowUtil.openURL(Constants.URL_ITCH);
+    #if FEATURE_DEBUG_MENU
+    if (QuickPanelState.instance != null) QuickPanelState.instance.allowOpen = true;
+    #end
   }
 
   #end
@@ -503,6 +626,10 @@ class MainMenuState extends MusicBeatState
         item.visible = false;
     });
 
+    #if !mobile
+    if (pcOptionsButton != null) FlxTween.tween(pcOptionsButton, {alpha: 0}, fadeOutDuration, {ease: FlxEase.quadOut});
+    #end
+
     #if mobile
     if (optionsButton != null) FlxTween.tween(optionsButton, {alpha: 0}, fadeOutDuration, {ease: FlxEase.quadOut});
     if (backButton != null) FlxTween.tween(backButton, {alpha: 0}, fadeOutDuration, {ease: FlxEase.quadOut});
@@ -524,7 +651,11 @@ class MainMenuState extends MusicBeatState
 
   override function update(elapsed:Float):Void
   {
+    #if !mobile
+    updatePcOptionsNav();
+    #end
     super.update(elapsed);
+    centerMenuItems();
 
     Conductor.instance.update();
 
@@ -548,6 +679,9 @@ class MainMenuState extends MusicBeatState
       FlxG.sound.music.volume += 0.5 * elapsed;
     }
     handleInputs();
+    #if !mobile
+    updatePcOptionsButton();
+    #end
 
     if (menuItems != null) menuItems.busy = !canInteract;
 
@@ -576,21 +710,6 @@ class MainMenuState extends MusicBeatState
   {
     if (!canInteract) return;
 
-    #if FEATURE_DEBUG_MENU
-    // Open the debug menu, defaults to ` / ~
-    // This includes stuff like the Chart Editor, so it should be present on all builds.
-    if (controls.DEBUG_MENU)
-    {
-      persistentUpdate = false;
-      uiStateMachine.transition(Interacting);
-
-      // Cancel the currently flickering menu item because it's about to call a state switch
-      if (menuItems != null && menuItems.busy) menuItems.cancelAccept();
-
-      FlxG.state.openSubState(new DebugMenuSubState());
-    }
-    #end
-
     #if FEATURE_DEBUG_FUNCTIONS
     // Ctrl+Alt+Shift+P = Character Unlock screen
     // Ctrl+Alt+Shift+W = Meet requirements for Pico Unlock
@@ -611,7 +730,7 @@ class MainMenuState extends MusicBeatState
 
     if (InputUtil.allPressedWithDebounce([CONTROL, ALT, SHIFT, W]))
     {
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu').toFlxSoundAsset());
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/confirm-menu'));
       // Give the user a score of 1 point on Weekend 1 story mode (Easy difficulty).
       // This makes the level count as cleared and displays the songs in Freeplay.
       funkin.save.Save.instance.setLevelScore('weekend1', 'easy', {
@@ -632,7 +751,7 @@ class MainMenuState extends MusicBeatState
 
     if (InputUtil.allPressedWithDebounce([CONTROL, ALT, SHIFT, M]))
     {
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu').toFlxSoundAsset());
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/confirm-menu'));
       // Give the user a score of 0 points on Weekend 1 story mode (all difficulties).
       // This makes the level count as uncleared and no longer displays the songs in Freeplay.
       for (diff in ['easy', 'normal', 'hard'])
@@ -689,8 +808,89 @@ class MainMenuState extends MusicBeatState
     }
     #end
 
-    if (controls.BACK_P) goBack();
+    if (controls.BACK_P) trace('MENU back, ignoreFrames=$ignoreFrames');
+    if (controls.BACK_P && ignoreFrames == 0) goBack();
   }
+
+  #if !mobile
+  function updatePcOptionsNav():Void
+  {
+    final list:Null<MenuTypedList<AtlasMenuItem>> = menuItems;
+    if (list == null || pcOptionsButton == null || list.length == 0 || !canInteract) return;
+
+    final last:Int = list.length - 1;
+    if (pcOptionsSelected)
+    {
+      list.busy = true;
+      if (controls.UI_LEFT_P || controls.UI_UP_P)
+      {
+        setPcOptionsSelected(false);
+        list.selectItem(last);
+      }
+      else if (controls.UI_DOWN_P)
+      {
+        setPcOptionsSelected(false);
+        list.selectItem(0);
+      }
+      else if (controls.ACCEPT_P)
+      {
+        confirmPcOptions();
+      }
+      return;
+    }
+
+    if (controls.UI_RIGHT_P || (controls.UI_DOWN_P && list.selectedIndex == last) || (controls.UI_UP_P && list.selectedIndex == 0))
+    {
+      list.busy = true;
+      setPcOptionsSelected(true);
+    }
+  }
+
+  function setPcOptionsSelected(value:Bool):Void
+  {
+    final gear:Null<FlxSprite> = pcOptionsButton;
+    if (gear == null) return;
+    pcOptionsSelected = value;
+    FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu').toString());
+    gear.scale.set(value ? 0.75 : 0.65, value ? 0.75 : 0.65);
+    if (value) menuItems?.selectedItem?.idle();
+  }
+
+  function updatePcOptionsButton():Void
+  {
+    final gear:Null<FlxSprite> = pcOptionsButton;
+    if (gear == null || !canInteract) return;
+
+    final over:Bool = FlxG.mouse.overlaps(gear);
+    if (!pcOptionsHeld) gear.animation.play(pcOptionsSelected || over ? 'hold' : 'idle');
+    if (FlxG.mouse.justPressed && over)
+    {
+      pcOptionsHeld = true;
+      gear.animation.play('hold');
+    }
+    else if (pcOptionsHeld && FlxG.mouse.justReleased)
+    {
+      pcOptionsHeld = false;
+      if (over) confirmPcOptions();
+      else
+        gear.animation.play('idle');
+    }
+    else if (FlxG.keys.justPressed.O)
+    {
+      confirmPcOptions();
+    }
+  }
+
+  function confirmPcOptions():Void
+  {
+    final gear:Null<FlxSprite> = pcOptionsButton;
+    if (gear == null) return;
+    uiStateMachine.transition(Interacting);
+    FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu').toString());
+    gear.animation.play('confirm');
+    gear.animation.onFinish.addOnce(_ -> goOptions());
+  }
+  #end
 
   function goOptions():Void
   {
@@ -702,7 +902,7 @@ class MainMenuState extends MusicBeatState
   {
     uiStateMachine.transition(Exiting);
     rememberedSelectedIndex = menuItems?.selectedIndex ?? 0;
-    FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu').toString());
+    FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/cancel-menu'));
 
     funkin.ui.transition.Transition.switchState(() -> new TitleState(), {
       assetQuery: TitleState.queryAssets,
@@ -754,11 +954,17 @@ class MainMenuState extends MusicBeatState
           results.appendUnique([Paths.xml('ui/main-menu/items/$item')]);
         }
 
-      case SOUND:
+      case MUSIC:
         results.appendUnique([Paths.music('ui/main-menu/freaky-menu').audio()]);
 
       default:
     }
     return results;
+  }
+
+  override function destroy():Void
+  {
+    FlxG.signals.postUpdate.remove(samplePanelOpen);
+    super.destroy();
   }
 }

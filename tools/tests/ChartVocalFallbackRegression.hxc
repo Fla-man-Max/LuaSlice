@@ -1,0 +1,44 @@
+import flixel.FlxG;
+import funkin.modding.module.Module;
+import funkin.ui.debug.charting.ChartEditorState;
+import funkin.ui.debug.charting.handlers.audio.ChartEditorAudioHandler as NativeAudio;
+
+class ChartVocalFallbackRegression extends Module
+{
+  var phase = 0;
+  var elapsed = 0.0;
+
+  public function new() { super('chart-vocal-fallback-regression', 500); }
+
+  override function onUpdate(event)
+  {
+    elapsed += event.elapsed;
+    if (phase == 0 && elapsed > 2)
+    {
+      phase = 1;
+      elapsed = 0;
+      FlxG.autoPause = false;
+      FlxG.switchState(() -> new ChartEditorState({loadFromTemplate: 'tutorial'}));
+    }
+    else if (phase == 1 && elapsed > 2 && Std.isOfType(FlxG.state, ChartEditorState))
+    {
+      phase = 2;
+      var editor = FlxG.state;
+      var bytes = editor.audioVocalTrackData.get('gf');
+      if (bytes == null) throw 'Tutorial vocal bytes fixture is missing';
+      editor.audioVocalTrackData = ['' => bytes];
+      NativeAudio.refreshVocals(editor);
+      if (editor.audioVocalTrackGroup.members.length != 1 || !editor.audioVocalTrackGroup.legacyVoiceSystem)
+        throw 'Legacy combined vocals were not loaded when named vocal files were missing';
+      editor.audioVocalTrackData = ['' => bytes];
+      NativeAudio.refreshVocals(editor, 'pico');
+      if (editor.audioVocalTrackGroup.members.length != 1 || !editor.audioVocalTrackGroup.legacyVoiceSystem)
+        throw 'Combined vocal fallback did not work for an alternate variation';
+      editor.audioVocalTrackData = ['bf' => bytes, 'gf' => bytes, '' => bytes];
+      NativeAudio.refreshVocals(editor);
+      if (editor.audioVocalTrackGroup.members.length != 2 || editor.audioVocalTrackGroup.legacyVoiceSystem)
+        throw 'Modern vocal tracks reused combined vocals or retained legacy mode';
+      trace('CHART_VOCAL_FALLBACK_OK');
+    }
+  }
+}

@@ -1,0 +1,108 @@
+import flixel.FlxG;
+import funkin.modding.module.Module;
+import funkin.ui.debug.DebugMenuSubState;
+import funkin.ui.debug.charting.ChartEditorState;
+import funkin.ui.quickpanel.QuickPanelGroup;
+import funkin.ui.quickpanel.QuickPanelState;
+import funkin.ui.transition.preload.hotreload.HotReloadState;
+import funkin.util.FileUtil;
+import funkin.util.plugins.ReloadAssetsDebugPlugin;
+import haxe.Json;
+import funkin.save.Save;
+import funkin.modding.PolymodHandler;
+
+/** Run only in the isolated runtime created by TestReloadGame.ps1. */
+class ReloadGameRegression extends Module
+{
+  var phase = 0;
+  var elapsed = 0.0;
+  var marker = 'reload-game-regression.json';
+  var debugMenu = null;
+
+  public function new()
+  {
+    super('reload-game-regression', 500);
+    if (FileUtil.fileExists(marker)) phase = 10;
+  }
+
+  override function onUpdate(event)
+  {
+    elapsed += event.elapsed;
+    if (phase == 0 && elapsed > 2)
+    {
+      phase = 1;
+      elapsed = 0;
+      Save.instance.enabledModIds.value = PolymodHandler.loadedModIds.copy();
+      Save.instance.knownModDirs.value = PolymodHandler.loadedModDirs.copy();
+      var cacheReload = new HotReloadState({purgeOnly: true});
+      if (Reflect.field(cacheReload, 'purgeOnly') != true)
+        throw 'Cache-only reload discarded its constructor option';
+      cacheReload.destroy();
+      if (Reflect.field(ReloadAssetsDebugPlugin, 'requestReload') == null)
+        throw 'Touch-accessible shared reload entry point has not been implemented';
+      var debugEntry = null;
+      for (data in QuickPanelGroup.defaultButtonData)
+        if (data.text == 'Debug Tools') debugEntry = data;
+      if (debugEntry == null || debugEntry.disabled || debugEntry.callback == null)
+        throw 'Quick Panel does not integrate the existing debug menu';
+      var soundsBefore = FlxG.sound.list.members.filter(sound -> sound != null);
+      var camerasBefore = FlxG.cameras.list.copy();
+      var quickPanel = new QuickPanelState();
+      quickPanel.create();
+      quickPanel.startTransition(debugEntry);
+      quickPanel.destroy();
+      var soundsAfter = FlxG.sound.list.members.filter(sound -> sound != null);
+      for (sound in soundsAfter) if (!soundsBefore.contains(sound)) throw 'Destroyed Quick Panel retained an owned sound';
+      for (sound in soundsBefore) if (!soundsAfter.contains(sound)) throw 'Destroyed Quick Panel released a borrowed sound';
+      for (camera in FlxG.cameras.list) if (!camerasBefore.contains(camera)) throw 'Destroyed Quick Panel retained an owned camera';
+      for (camera in camerasBefore) if (!FlxG.cameras.list.contains(camera)) throw 'Destroyed Quick Panel released a borrowed camera';
+      if (quickPanel.paWipe.object != null || quickPanel.paMiddle.object != null)
+        throw 'Destroyed Quick Panel retained animation targets';
+      FlxG.autoPause = false;
+      FlxG.switchState(() -> new ChartEditorState({loadFromTemplate: 'tutorial'}));
+    }
+    else if (phase == 1 && elapsed > 2 && Std.isOfType(FlxG.state, ChartEditorState))
+    {
+      phase = 2;
+      var editor = FlxG.state;
+      if (editor.currentSongChartNoteData.length == 0) throw 'Tutorial chart fixture contains no notes';
+      editor.currentSongMetadata.songName = 'Reload Regression Unsaved';
+      editor.currentSongChartNoteData[0].time = 137.25;
+      editor.currentNoteSelection = [editor.currentSongChartNoteData[0]];
+      editor.saveDataDirty = true;
+      FileUtil.writeStringToPath(marker, Json.stringify({notes: editor.currentSongChartNoteData.length}));
+      var request = Reflect.field(ReloadAssetsDebugPlugin, 'requestReload');
+      if (!Reflect.callMethod(ReloadAssetsDebugPlugin, request, [])) throw 'Initial reload was rejected';
+      if (!ReloadAssetsDebugPlugin.hotReloadInProgress) throw 'Reload did not acquire its lifecycle lock';
+      if (Reflect.callMethod(ReloadAssetsDebugPlugin, request, [])) throw 'Duplicate reload request was accepted';
+      trace('RELOAD_GAME_DUPLICATE_GUARD_OK');
+    }
+    else if (phase == 10 && Std.isOfType(FlxG.state, ChartEditorState) && !ReloadAssetsDebugPlugin.hotReloadInProgress)
+    {
+      phase = 11;
+      var editor = FlxG.state;
+      var expected = Json.parse(FileUtil.readStringFromPath(marker));
+      if (!editor.saveDataDirty || editor.currentSongMetadata.songName != 'Reload Regression Unsaved')
+        throw 'Reload discarded unsaved chart metadata or dirty state';
+      if (editor.currentSongChartNoteData.length != expected.notes || editor.currentSongChartNoteData[0].time != 137.25)
+        throw 'Reload changed or discarded unsaved chart notes';
+      if (editor.currentNoteSelection.length != 1 || editor.currentNoteSelection[0] != editor.currentSongChartNoteData[0])
+        throw 'Reload lost chart selection identity';
+      debugMenu = new DebugMenuSubState();
+      editor.openSubState(debugMenu);
+      phase = 12;
+      elapsed = 0;
+    }
+    else if (phase == 12 && elapsed > 0.2)
+    {
+      phase = 13;
+      if (debugMenu.items == null) throw 'Debug menu did not initialize its entries';
+      var reloadItem = null;
+      for (item in debugMenu.items.members) if (item.name == 'RELOAD GAME') reloadItem = item;
+      if (reloadItem == null || reloadItem.callback == null) throw 'Debug menu has no usable Reload Game action';
+      debugMenu.close();
+      trace('RELOAD_GAME_UNSAVED_CHART_RESTORED_OK');
+      trace('RELOAD_GAME_REGRESSION_OK');
+    }
+  }
+}

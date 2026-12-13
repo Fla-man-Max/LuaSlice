@@ -1,7 +1,8 @@
 import funkin.data.character.CharacterRegistry;
+import funkin.play.character.PicoPlayerBaseCharacter;
 import funkin.play.character.MultiAnimateAtlasCharacter;
 
-class PicoDarkCharacter extends funkin.play.character.PicoPlayerBaseCharacter
+class PicoDarkCharacter extends PicoPlayerBaseCharacter
 {
   public static function queryAssets(type:AssetType, charId:String):Array<AssetPath>
   {

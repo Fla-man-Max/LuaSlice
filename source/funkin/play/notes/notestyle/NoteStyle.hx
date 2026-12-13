@@ -7,6 +7,7 @@ import flixel.graphics.frames.FlxFramesCollection;
 import funkin.data.animation.AnimationData;
 import funkin.data.IRegistryEntry;
 import funkin.graphics.FunkinSprite;
+import funkin.data.notestyle.HudStyleData;
 import funkin.data.notestyle.NoteStyleData;
 import funkin.data.notestyle.NoteStyleRegistry;
 import funkin.util.assets.FlxAnimationUtil;
@@ -62,7 +63,7 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
           // Note sprites
           style.getNoteAssetPath(),
           style.getHoldNoteAssetPath(),
-          style.getStrumlineAssetPath(),
+          style.getStrumlineRenderType() == 'sparrow' ? style.getStrumlineAssetPath() : null,
           style.getSplashAssetPath(),
 
           // Countdown sprites
@@ -84,21 +85,33 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
           style.getHoldCoverDirectionAssetPath(NoteDirection.RIGHT),
         ].filterNull();
 
+        if (style.getStrumlineRenderType() == 'animateatlas' && !StringTools.isBlank(style._data?.assets?.noteStrumline?.assetPath))
+        {
+          paths.append(Paths.animateAtlas(style._data?.assets?.noteStrumline?.assetPath ?? '', false).image());
+        }
+
         // Combo count sprites
         paths.append([for (i in 0...10) style.buildComboNumSpritePath(i)].filterNull());
+
+        var hud = HudStyleLoader.load(entryId);
+        paths.push(Paths.image(hud.healthBar.assetPath));
+        paths.push(Paths.image(hud.scoreText.font));
 
         return paths;
       case XML:
         return [
           style.getNoteAssetPath(),
           style.getHoldNoteAssetPath(),
-          style.getStrumlineAssetPath(),
-
+          style.getStrumlineRenderType() == 'sparrow' ? style.getStrumlineAssetPath() : null,
           style.getSplashAssetPath(),
           style.getHoldCoverDirectionAssetPath(NoteDirection.LEFT),
           style.getHoldCoverDirectionAssetPath(NoteDirection.DOWN),
           style.getHoldCoverDirectionAssetPath(NoteDirection.UP),
           style.getHoldCoverDirectionAssetPath(NoteDirection.RIGHT),
+          style.buildCountdownSpritePath(THREE),
+          style.buildCountdownSpritePath(TWO),
+          style.buildCountdownSpritePath(ONE),
+          style.buildCountdownSpritePath(GO),
         ].map((path) ->
         {
           if (path == null) return null;
@@ -106,6 +119,9 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
           if (!xmlPath.exists()) return null;
           return xmlPath;
         }).filterNull();
+      case JSON:
+        if (style.getStrumlineRenderType() != 'animateatlas' || StringTools.isBlank(style._data?.assets?.noteStrumline?.assetPath)) return [];
+        return Paths.animateAtlas(style._data?.assets?.noteStrumline?.assetPath ?? '', false).json();
       case SOUND:
         return [
           style.getCountdownSoundPath(THREE),
@@ -154,6 +170,39 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
     return _data.fallback;
   }
 
+  /**
+   * Get the note style to use for one side of the song.
+   * @param player True for the player's strumline, false for the opponent's.
+   * @return The side's own style if this style names one, otherwise this style.
+   */
+  public function getSideStyle(player:Bool):NoteStyle
+  {
+    var sideId:Null<String> = player ? _data.playerStyle : _data.opponentStyle;
+    if (sideId == null || sideId == '' || sideId == id) return this;
+    return NoteStyleRegistry.instance.fetchEntry(sideId) ?? this;
+  }
+
+  public function isRgb():Bool
+  {
+    return _data.rgb?.enabled ?? false;
+  }
+
+  public function getRgbBaseBody():Int
+  {
+    return packRgb(_data.rgb?.baseBody, 0x12FA05);
+  }
+
+  public function getRgbBaseOutline():Int
+  {
+    return packRgb(_data.rgb?.baseOutline, 0x0A4447);
+  }
+
+  static function packRgb(rgb:Null<Array<Int>>, fallback:Int):Int
+  {
+    if (rgb == null || rgb.length < 3) return fallback;
+    return (rgb[0] << 16) | (rgb[1] << 8) | rgb[2];
+  }
+
   public function buildNoteSprite(target:NoteSprite):Void
   {
     // Apply the note sprite frames.
@@ -196,13 +245,13 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
     var noteAssetPath = getNoteAssetPath();
     if (noteAssetPath == null)
     {
-      FlxG.log.warn('Note asset path not found: ${id}');
+      trace(' NOTE STYLE '.bg_note_up().bold() + '   WARNING '.warning() + 'Note asset path not found: ${id}');
       return null;
     }
 
     if (!Assets.isFlxGraphicCached(noteAssetPath))
     {
-      FlxG.log.warn('Note texture is not cached: ${noteAssetPath.toString()}');
+      trace(' NOTE STYLE '.bg_note_up().bold() + '   WARNING '.warning() + 'Note texture is not cached: ${noteAssetPath.toString()}');
     }
 
     // Purge the note frames if the cached atlas is invalid.
@@ -242,7 +291,7 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
   public function getNoteAssetPath():Null<AssetPath>
   {
     var rawPath:Null<String> = _data?.assets?.note?.assetPath;
-    if (rawPath == null)
+    if (rawPath == null || StringTools.isBlank(rawPath))
     {
       return fallback?.getNoteAssetPath();
     }
@@ -330,7 +379,7 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
   public function getHoldNoteAssetPath():Null<AssetPath>
   {
     var rawPath:Null<String> = _data?.assets?.holdNote?.assetPath;
-    if (rawPath == null)
+    if (rawPath == null || StringTools.isBlank(rawPath))
     {
       return fallback?.getHoldNoteAssetPath();
     }
@@ -351,30 +400,36 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
     return _data?.assets?.holdNote?.scale ?? fallback?.fetchHoldNoteScale() ?? 1.0;
   }
 
-  public function getHoldNoteOffsets():Array<Float>
+  public function getHoldNoteOffsets(?direction:NoteDirection):Array<Float>
   {
-    return _data?.assets?.holdNote?.offsets ?? fallback?.getHoldNoteOffsets() ?? ZERO_OFFSETS;
+    if (direction == null)
+    {
+      return _data?.assets?.holdNote?.offsets ?? fallback?.getHoldNoteOffsets() ?? ZERO_OFFSETS;
+    }
+
+    return switch (direction)
+    {
+      case LEFT:
+        _data?.assets?.holdNote?.data?.leftOffsets ?? fallback?.getHoldNoteOffsets(direction) ?? _data?.assets?.holdNote?.offsets ?? ZERO_OFFSETS;
+      case DOWN:
+        _data?.assets?.holdNote?.data?.downOffsets ?? fallback?.getHoldNoteOffsets(direction) ?? _data?.assets?.holdNote?.offsets ?? ZERO_OFFSETS;
+      case UP:
+        _data?.assets?.holdNote?.data?.upOffsets ?? fallback?.getHoldNoteOffsets(direction) ?? _data?.assets?.holdNote?.offsets ?? ZERO_OFFSETS;
+      case RIGHT:
+        _data?.assets?.holdNote?.data?.rightOffsets ?? fallback?.getHoldNoteOffsets(direction) ?? _data?.assets?.holdNote?.offsets ?? ZERO_OFFSETS;
+    }
   }
 
   public function applyStrumlineFrames(target:StrumlineNote):Void
   {
-    // TODO: Add support for multi-Sparrow.
-    // Will be less annoying after this is merged: https://github.com/HaxeFlixel/flixel/pull/2772
-
-    var assetPath = getStrumlineAssetPath();
-    if (assetPath == null)
+    var renderType:String = getStrumlineRenderType();
+    switch (renderType)
     {
-      throw 'Could not load spritesheet for note style: $id (Missing Asset)';
+      case 'sparrow':
+        target.loadSparrow(_data?.assets?.noteStrumline?.assetPath ?? '');
+      case 'animateatlas':
+        target.loadTextureAtlas(_data?.assets?.noteStrumline?.assetPath ?? '', null, cast getStrumlineAtlasSettings());
     }
-
-    var noteFrames = Assets.getSparrowAtlas(assetPath);
-
-    if (noteFrames == null)
-    {
-      throw 'Could not load spritesheet for note style: $id (Missing Frames)';
-    }
-
-    target.frames = noteFrames;
 
     target.scale.set(_data.assets.noteStrumline?.scale ?? 1.0);
     target.antialiasing = !(_data.assets.noteStrumline?.isPixel ?? false);
@@ -383,7 +438,7 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
   public function getStrumlineAssetPath():Null<AssetPath>
   {
     var rawPath:Null<String> = _data?.assets?.noteStrumline?.assetPath;
-    if (rawPath == null)
+    if (rawPath == null || StringTools.isBlank(rawPath))
     {
       return fallback?.getStrumlineAssetPath();
     }
@@ -394,9 +449,26 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
     return null;
   }
 
-  public function applyStrumlineAnimations(target:StrumlineNote, dir:NoteDirection):Void
+  public function applyStrumlineAnimations(target:StrumlineNote, dir:NoteDirection, renderType:String):Void
   {
-    FlxAnimationUtil.addAtlasAnimations(target, getStrumlineAnimationData(dir));
+    if (renderType == 'sparrow')
+    {
+      FlxAnimationUtil.addAtlasAnimations(target, getStrumlineAnimationData(dir));
+    }
+    else if (renderType == 'animateatlas')
+    {
+      FlxAnimationUtil.addTextureAtlasAnimations(target, getStrumlineAnimationData(dir));
+    }
+  }
+
+  public function getStrumlineRenderType():String
+  {
+    return _data?.assets?.noteStrumline?.renderType ?? fallback?.getStrumlineRenderType() ?? 'sparrow';
+  }
+
+  public function getStrumlineAtlasSettings():funkin.data.stage.StageData.TextureAtlasData
+  {
+    return _data?.assets?.noteStrumline?.atlasSettings ?? fallback?.getStrumlineAtlasSettings() ?? {};
   }
 
   /**
@@ -459,7 +531,6 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
   {
     var offsets = getStrumlineOffsets();
     target.x += offsets[0];
-    target.y += offsets[1];
   }
 
   public function getStrumlineScale():Float
@@ -492,28 +563,28 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
         if (_data.assets.countdownThree == null) return fallback?.buildCountdownSprite(step);
         var assetPath = buildCountdownSpritePath(step);
         if (assetPath == null) return null;
-        result.loadGraphic(Assets.getFlxGraphic(assetPath));
+        loadCountdownGraphic(result, assetPath, step);
         result.scale.x = _data.assets.countdownThree?.scale ?? 1.0;
         result.scale.y = _data.assets.countdownThree?.scale ?? 1.0;
       case TWO:
         if (_data.assets.countdownTwo == null) return fallback?.buildCountdownSprite(step);
         var assetPath = buildCountdownSpritePath(step);
         if (assetPath == null) return null;
-        result.loadGraphic(Assets.getFlxGraphic(assetPath));
+        loadCountdownGraphic(result, assetPath, step);
         result.scale.x = _data.assets.countdownTwo?.scale ?? 1.0;
         result.scale.y = _data.assets.countdownTwo?.scale ?? 1.0;
       case ONE:
         if (_data.assets.countdownOne == null) return fallback?.buildCountdownSprite(step);
         var assetPath = buildCountdownSpritePath(step);
         if (assetPath == null) return null;
-        result.loadGraphic(Assets.getFlxGraphic(assetPath));
+        loadCountdownGraphic(result, assetPath, step);
         result.scale.x = _data.assets.countdownOne?.scale ?? 1.0;
         result.scale.y = _data.assets.countdownOne?.scale ?? 1.0;
       case GO:
         if (_data.assets.countdownGo == null) return fallback?.buildCountdownSprite(step);
         var assetPath = buildCountdownSpritePath(step);
         if (assetPath == null) return null;
-        result.loadGraphic(Assets.getFlxGraphic(assetPath));
+        loadCountdownGraphic(result, assetPath, step);
         result.scale.x = _data.assets.countdownGo?.scale ?? 1.0;
         result.scale.y = _data.assets.countdownGo?.scale ?? 1.0;
       default:
@@ -526,6 +597,34 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
     result.updateHitbox();
 
     return result;
+  }
+
+  function loadCountdownGraphic(target:FunkinSprite, assetPath:AssetPath, step:Countdown.CountdownStep):Void
+  {
+    var frameName:Null<String> = switch (step)
+    {
+      case Countdown.CountdownStep.THREE:
+        _data.assets.countdownThree?.data?.frameName;
+      case Countdown.CountdownStep.TWO:
+        _data.assets.countdownTwo?.data?.frameName;
+      case Countdown.CountdownStep.ONE:
+        _data.assets.countdownOne?.data?.frameName;
+      case Countdown.CountdownStep.GO:
+        _data.assets.countdownGo?.data?.frameName;
+      default:
+        null;
+    }
+
+    if (frameName == null)
+    {
+      target.loadGraphic(Assets.getFlxGraphic(assetPath));
+      return;
+    }
+
+    var atlas:Null<FlxAtlasFrames> = Assets.getSparrowAtlas(assetPath);
+    if (atlas == null) return;
+    target.frames = atlas;
+    target.animation.frameName = frameName;
   }
 
   public function buildCountdownSpritePath(step:Countdown.CountdownStep):Null<AssetPath>
@@ -545,7 +644,7 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
         basePath = null;
     }
 
-    if (basePath == null) return fallback?.buildCountdownSpritePath(step);
+    if (basePath == null || StringTools.isBlank(basePath)) return fallback?.buildCountdownSpritePath(step);
 
     var path:AssetPath = buildAssetPathByString(basePath, 'png');
     if (path.exists()) return path;
@@ -620,7 +719,7 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
         null;
     }
 
-    if (rawPath == null)
+    if (rawPath == null || StringTools.isBlank(rawPath))
     {
       return fallback?.getCountdownSoundPath(step);
     }
@@ -722,7 +821,7 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
         basePath = null;
     }
 
-    if (basePath == null)
+    if (basePath == null || StringTools.isBlank(basePath))
     {
       return fallback?.buildJudgementSpritePath(rating);
     }
@@ -896,6 +995,42 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
     }
   }
 
+  public function buildComboWordSprite():Null<FunkinSprite>
+  {
+    var basePath:Null<String> = _data.assets.comboWord?.assetPath;
+    if (basePath == null) return fallback?.buildComboWordSprite();
+
+    var assetPath:AssetPath = buildAssetPathByString(basePath, 'png');
+    if (!assetPath.exists()) return null;
+
+    var result = new FunkinSprite();
+    result.loadGraphic(Assets.getFlxGraphic(assetPath));
+    result.scale.x = _data.assets.comboWord?.scale ?? 1.0;
+    result.scale.y = _data.assets.comboWord?.scale ?? 1.0;
+
+    var isPixel = isComboWordSpritePixel();
+    result.antialiasing = !isPixel;
+    result.pixelPerfectRender = isPixel;
+    result.pixelPerfectPosition = isPixel;
+    result.updateHitbox();
+
+    return result;
+  }
+
+  public function isComboWordSpritePixel():Bool
+  {
+    var result = _data.assets.comboWord?.isPixel;
+    if (result == null) result = fallback?.isComboWordSpritePixel() ?? false;
+    return result;
+  }
+
+  public function getComboWordSpriteOffsets():Array<Float>
+  {
+    var result = _data.assets.comboWord?.offsets;
+    if (result == null) result = fallback?.getComboWordSpriteOffsets() ?? [0, 0];
+    return result;
+  }
+
   public function buildComboNumSpritePath(digit:Int):Null<AssetPath>
   {
     var basePath:Null<String> = switch (digit)
@@ -924,7 +1059,7 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
         null;
     }
 
-    if (basePath == null)
+    if (basePath == null || StringTools.isBlank(basePath))
     {
       return fallback?.buildComboNumSpritePath(digit);
     }
@@ -1014,13 +1149,13 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
     var splashAssetPath:Null<AssetPath> = getSplashAssetPath();
     if (splashAssetPath == null)
     {
-      FlxG.log.warn('Note Splash asset path not found: ${id}');
+      trace(' NOTE STYLE '.bg_note_up().bold() + '  WARNING '.warning() + 'Note Splash asset path not found: ${id}');
       return null;
     }
 
     if (!Assets.isFlxGraphicCached(splashAssetPath))
     {
-      FlxG.log.warn('Note Splash texture not cached: ${splashAssetPath.toString()}');
+      trace(' NOTE STYLE '.bg_note_up().bold() + '  WARNING '.warning() + 'Note Splash texture not cached: ${splashAssetPath.toString()}');
     }
 
     @:nullSafety(Off)
@@ -1031,18 +1166,18 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
     if (splashFrames != null && !force) return splashFrames;
 
     splashFrames = Assets.getSparrowAtlas(splashAssetPath);
-    splashFrames.parent.persist = true;
     if (splashFrames == null)
     {
       throw 'Could not load notesplash frames for note style: $id';
     }
+    splashFrames.parent.persist = true;
     return splashFrames;
   }
 
   public function getSplashAssetPath(raw:Bool = false):Null<AssetPath>
   {
     var rawPath:Null<String> = _data?.assets?.noteSplash?.assetPath;
-    if (rawPath == null)
+    if (rawPath == null || StringTools.isBlank(rawPath))
     {
       return fallback?.getSplashAssetPath();
     }
@@ -1118,7 +1253,12 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
     var glowAtlas:Null<FlxFramesCollection> = buildHoldCoverFrames(false);
     if (glowAtlas == null)
     {
-      throw 'Could not load spritesheet for note style: $id';
+      if (!isHoldNoteCoverEnabled())
+      {
+        target.visible = false;
+        return;
+      }
+      throw 'Could not load hold cover spritesheet for note style: $id';
     }
     target.glow.frames = glowAtlas;
 
@@ -1166,18 +1306,18 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
         _data.assets?.holdNoteCover?.data?.right;
     };
 
-    if (directionData == null) return null;
+    if (directionData == null) return fallback?.buildHoldCoverFrameForDirection(direction);
 
     var holdCoverAssetPath:Null<AssetPath> = getHoldCoverDirectionAssetPath(direction) ?? fallback?.getHoldCoverDirectionAssetPath(direction);
     if (holdCoverAssetPath == null)
     {
-      FlxG.log.warn('Hold Note Cover asset path not found: ${id}');
+      trace(' NOTE STYLE '.bg_note_up().bold() + '   WARNING '.warning() + 'Hold Note Cover asset path not found: ${id}');
       return null;
     }
 
     if (!Assets.isFlxGraphicCached(holdCoverAssetPath))
     {
-      FlxG.log.warn('Hold Note Cover texture not cached: ${holdCoverAssetPath}');
+      trace(' NOTE STYLE '.bg_note_up().bold() + '  WARNING '.warning() + 'Hold Note Cover texture not cached: ${holdCoverAssetPath}');
     }
 
     var atlas:FlxFramesCollection = Assets.getSparrowAtlas(holdCoverAssetPath);
@@ -1193,10 +1333,10 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
     for (direction in Strumline.DIRECTIONS)
     {
       var animData:Null<Array<AnimationData>> = fetchHoldCoverAnimationData(direction);
-      if (animData != null)
+      if (animData != null && animData.length > 0)
       {
         // this entry is the base animation that plays ("holdCover$noteColor" animation), which we want to loop
-        animData[1].looped = true;
+        if (animData.length > 1) animData[1].looped = true;
         FlxAnimationUtil.addAtlasAnimations(target.glow, animData);
       }
     }
@@ -1250,7 +1390,7 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
   function getHoldCoverRootAssetPath(direction:NoteDirection):Null<AssetPath>
   {
     var rawPath:Null<String> = _data?.assets?.holdNoteCover?.assetPath;
-    if (rawPath == null)
+    if (rawPath == null || StringTools.isBlank(rawPath))
     {
       return fallback?.getHoldCoverRootAssetPath(direction);
     }
@@ -1276,12 +1416,17 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
     };
 
     // we don't want to fallback directly just yet, we want to check our root assetpath first
-    if (rawPath == null) return getHoldCoverRootAssetPath(direction);
+    if (rawPath == null || StringTools.isBlank(rawPath)) return getHoldCoverRootAssetPath(direction);
 
     var path:AssetPath = buildAssetPathByString(rawPath, 'png');
     if (path.exists()) return path;
 
     return null;
+  }
+
+  public function getHoldCoverEndOffsets():Array<Float>
+  {
+    return _data?.assets?.holdNoteCover?.data?.endOffsets ?? fallback?.getHoldCoverEndOffsets() ?? [0.0, 0.0];
   }
 
   public function getHoldCoverOffsets():Array<Float>

@@ -1,284 +1,217 @@
 {
-  "props": [
-    {
-      "name": "solid",
-      "zIndex": 0,
-      "assetPath": "#8E9191",
-      "position": [-500, -1000],
-      "scale": [4000, 3000],
-      "scroll": [0, 0]
-    },
-    {
-      "danceEvery": 0,
-      "zIndex": 20,
-      "position": [-545, -273],
-      "scale": [1, 1],
-      "animType": "sparrow",
-      "name": "phillySkyline",
-      "isPixel": false,
-      "assetPath": "gameplay/stages/phillyStreets/philly-skyline",
-      "scroll": [0.2, 0.2],
-      "alpha": 1,
-      "animations": []
-    },
-    {
-      "danceEvery": 0,
-      "zIndex": 30,
-      "position": [1865, 220],
-      "scale": [1, 1],
-      "animType": "sparrow",
-      "name": "phillyForegroundCity2",
-      "isPixel": false,
-      "assetPath": "gameplay/stages/phillyStreets/philly-foreground-city",
-      "scroll": [0.3, 0.3],
-      "alpha": 1,
-      "angle": 5,
-      "flipX": true,
-      "animations": []
-    },
-    {
-      "danceEvery": 0,
-      "zIndex": 40,
-      "position": [1800, 364],
-      "scale": [1, 1],
-      "animType": "sparrow",
-      "name": "phillyConstruction",
-      "isPixel": false,
-      "assetPath": "gameplay/stages/phillyStreets/philly-construction",
-      "scroll": [0.7, 1],
-      "alpha": 1,
-      "animations": []
-    },
-    {
-      "danceEvery": 0,
-      "zIndex": 50,
-      "position": [122, 201],
-      "scale": [1, 1],
-      "animType": "sparrow",
-      "name": "phillyHighwayLights",
-      "isPixel": false,
-      "assetPath": "gameplay/stages/phillyStreets/philly-highway-lights",
-      "scroll": [0.8, 0.8],
-      "alpha": 1,
-      "animations": []
-    },
-    {
-      "danceEvery": 0,
-      "zIndex": 50,
-      "position": [122, 201],
-      "scale": [1, 1],
-      "animType": "sparrow",
-      "name": "phillyHighwayLights_lightmap",
-      "isPixel": false,
-      "assetPath": "gameplay/stages/phillyStreets/philly-highway-lightmap",
-      "scroll": [0.8, 0.8],
-      "alpha": 1,
-      "animations": []
-    },
-    {
-      "danceEvery": 0,
-      "zIndex": 60,
-      "position": [-23, 105],
-      "scale": [1, 1],
-      "animType": "sparrow",
-      "name": "phillyHighway",
-      "isPixel": false,
-      "assetPath": "gameplay/stages/phillyStreets/philly-highway",
-      "scroll": [0.8, 0.8],
-      "alpha": 1,
-      "animations": []
-    },
-    {
-      "danceEvery": 0,
-      "zIndex": 70,
-      "position": [-6, 305],
-      "scale": [1, 1],
-      "animType": "sparrow",
-      "name": "phillySmog",
-      "isPixel": false,
-      "assetPath": "gameplay/stages/phillyStreets/philly-smog",
-      "scroll": [0.8, 1],
-      "alpha": 1,
-      "animations": []
-    },
-    {
-      "danceEvery": 0,
-      "zIndex": 80,
-      "position": [1200, 818],
-      "scale": [1, 1],
-      "animType": "sparrow",
-      "name": "phillyCars",
-      "isPixel": false,
-      "assetPath": "gameplay/stages/phillyStreets/philly-cars",
-      "scroll": [0.9, 1],
-      "alpha": 1,
-      "animations": [
-        {
-          "name": "car1",
-          "offsets": [0, 0],
-          "prefix": "car1",
-          "frameRate": 24,
-          "flipX": false,
-          "flipY": false
-        },
-        {
-          "name": "car2",
-          "prefix": "car2",
-          "frameRate": 24,
-          "flipX": false,
-          "flipY": false,
-          "offsets": [0, 0]
-        },
-        {
-          "name": "car3",
-          "offsets": [0, 0],
-          "prefix": "car3",
-          "frameRate": 24,
-          "flipX": false,
-          "flipY": false
-        },
-        {
-          "name": "car4",
-          "offsets": [0, 0],
-          "prefix": "car4",
-          "frameRate": 24,
-          "flipX": false,
-          "flipY": false
-        }
-      ]
-    },
-    {
-      "danceEvery": 0,
-      "zIndex": 78,
-      "position": [1200, 818],
-      "scale": [1, 1],
-      "animType": "sparrow",
-      "name": "phillyCars2",
-      "isPixel": false,
-      "assetPath": "gameplay/stages/phillyStreets/philly-cars",
-      "scroll": [0.9, 1],
-      "alpha": 1,
-      "animations": [
-        {
-          "name": "car1",
-          "offsets": [0, 0],
-          "prefix": "car1",
-          "frameRate": 24,
-          "flipX": true,
-          "flipY": false
-        },
-        {
-          "name": "car2",
-          "prefix": "car2",
-          "frameRate": 24,
-          "flipX": true,
-          "flipY": false,
-          "offsets": [0, 0]
-        },
-        {
-          "name": "car3",
-          "offsets": [0, 0],
-          "prefix": "car3",
-          "frameRate": 24,
-          "flipX": true,
-          "flipY": false
-        },
-        {
-          "name": "car4",
-          "offsets": [0, 0],
-          "prefix": "car4",
-          "frameRate": 24,
-          "flipX": true,
-          "flipY": false
-        }
-      ]
-    },
-    {
-      "danceEvery": 0,
-      "zIndex": 90,
-      "position": [1840, 608],
-      "scale": [1, 1],
-      "animType": "sparrow",
-      "name": "phillyTraffic",
-      "isPixel": false,
-      "assetPath": "gameplay/stages/phillyStreets/philly-traffic",
-      "scroll": [0.9, 1],
-      "alpha": 1,
-      "animations": [
-        {
-          "name": "togreen",
-          "prefix": "redtogreen",
-          "frameRate": 24,
-          "flipX": false,
-          "flipY": false
-        },
-        {
-          "name": "tored",
-          "prefix": "greentored",
-          "frameRate": 24,
-          "flipX": false,
-          "flipY": false
-        }
-      ]
-    },
-    {
-      "danceEvery": 0,
-      "zIndex": 90,
-      "position": [1840, 608],
-      "scale": [1, 1],
-      "animType": "sparrow",
-      "name": "phillyTraffic_lightmap",
-      "isPixel": false,
-      "assetPath": "gameplay/stages/phillyStreets/philly-traffic-lightmap",
-      "scroll": [0.9, 1],
-      "alpha": 1,
-      "animations": []
-    },
-    {
-      "danceEvery": 0,
-      "zIndex": 100,
-      "position": [88, 317],
-      "scale": [1, 1],
-      "animType": "sparrow",
-      "name": "phillyForeground",
-      "isPixel": false,
-      "assetPath": "gameplay/stages/phillyStreets/philly-foreground",
-      "scroll": [1, 1],
-      "alpha": 1,
-      "animations": []
-    },
-    {
-      "danceEvery": 0,
-      "zIndex": 690,
-      "position": [920, 1045],
-      "scale": [1, 1],
-      "animType": "sparrow",
-      "name": "spraycanPile",
-      "isPixel": false,
-      "assetPath": "gameplay/stages/phillyStreets/spraycans",
-      "scroll": [1, 1],
-      "alpha": 1,
-      "animations": []
-    }
-  ],
-  "cameraZoom": 0.77,
-  "version": "1.0.0",
-  "characters": {
-    "bf": {
-      "zIndex": 400,
-      "position": [2151, 1228],
-      "cameraOffsets": [-350, -100]
-    },
-    "gf": {
-      "zIndex": 300,
-      "position": [1453, 1100],
-      "cameraOffsets": [0, 0]
-    },
-    "dad": {
-      "zIndex": 350,
-      "position": [920, 1310],
-      "cameraOffsets": [500, -100]
-    }
+ "version": "1.0.2",
+ "name": "Philly (Streets)",
+ "props": [
+  {
+   "assetPath": "#8E9191",
+   "name": "solid",
+   "position": [-1168, -992],
+   "scale": [
+	4000,
+	3000
+],
+   "scroll": [0, 0],
+   "startingAnimation": ""
   },
-  "name": "Philly (Streets)"
+  {
+   "assetPath": "gameplay/stages/phillyStreets/philly-skyline",
+   "name": "phillySkyline",
+   "position": [-545, -273],
+   "scale": 1,
+   "scroll": [0.2, 0.2],
+   "startingAnimation": "",
+   "zIndex": 20
+  },
+  {
+   "angle": 5,
+   "assetPath": "gameplay/stages/phillyStreets/philly-foreground-city",
+   "name": "phillyForegroundCity2",
+   "position": [1865, 220],
+   "scale": 1,
+   "scroll": [0.3, 0.3],
+   "startingAnimation": "",
+   "zIndex": 30
+  },
+  {
+   "assetPath": "gameplay/stages/phillyStreets/philly-construction",
+   "name": "phillyConstruction",
+   "position": [1800, 364],
+   "scale": 1,
+   "scroll": [0.7, 1],
+   "startingAnimation": "",
+   "zIndex": 40
+  },
+  {
+   "assetPath": "gameplay/stages/phillyStreets/philly-highway-lights",
+   "name": "phillyHighwayLights",
+   "position": [122, 201],
+   "scale": 1,
+   "scroll": [0.8, 0.8],
+   "startingAnimation": "",
+   "zIndex": 50
+  },
+  {
+   "assetPath": "gameplay/stages/phillyStreets/philly-highway-lightmap",
+   "name": "phillyHighwayLights_lightmap",
+   "position": [122, 201],
+   "scale": 1,
+   "scroll": [0.8, 0.8],
+   "startingAnimation": "",
+   "zIndex": 50
+  },
+  {
+   "assetPath": "gameplay/stages/phillyStreets/philly-highway",
+   "name": "phillyHighway",
+   "position": [-23, 105],
+   "scale": 1,
+   "scroll": [0.8, 0.8],
+   "startingAnimation": "",
+   "zIndex": 60
+  },
+  {
+   "assetPath": "gameplay/stages/phillyStreets/philly-smog",
+   "name": "phillySmog",
+   "position": [-6, 305],
+   "scale": 1,
+   "scroll": [0.8, 1],
+   "startingAnimation": "",
+   "zIndex": 70
+  },
+  {
+   "animations": [
+    {
+     "flipX": true,
+     "name": "car4",
+     "prefix": "car4"
+    },
+    {
+     "flipX": true,
+     "name": "car2",
+     "prefix": "car2"
+    },
+    {
+     "flipX": true,
+     "name": "car3",
+     "prefix": "car3"
+    },
+    {
+     "flipX": true,
+     "name": "car1",
+     "prefix": "car1"
+    }
+   ],
+   "assetPath": "gameplay/stages/phillyStreets/philly-cars",
+   "name": "phillyCars2",
+   "position": [1200, 818],
+   "scale": 1,
+   "scroll": [0.9, 1],
+   "startingAnimation": "",
+   "zIndex": 78
+  },
+  {
+   "animations": [
+    {
+     "name": "car4",
+     "prefix": "car4"
+    },
+    {
+     "name": "car2",
+     "prefix": "car2"
+    },
+    {
+     "name": "car3",
+     "prefix": "car3"
+    },
+    {
+     "name": "car1",
+     "prefix": "car1"
+    }
+   ],
+   "assetPath": "gameplay/stages/phillyStreets/philly-cars",
+   "name": "phillyCars",
+   "position": [1200, 818],
+   "scale": 1,
+   "scroll": [0.9, 1],
+   "startingAnimation": "",
+   "zIndex": 80
+  },
+  {
+   "animations": [
+    {
+     "name": "tored",
+     "prefix": "greentored"
+    },
+    {
+     "name": "togreen",
+     "prefix": "redtogreen"
+    }
+   ],
+   "assetPath": "gameplay/stages/phillyStreets/philly-traffic",
+   "name": "phillyTraffic",
+   "position": [1840, 608],
+   "scale": 1,
+   "scroll": [0.9, 1],
+   "startingAnimation": "",
+   "zIndex": 90
+  },
+  {
+   "assetPath": "gameplay/stages/phillyStreets/philly-traffic-lightmap",
+   "name": "phillyTraffic_lightmap",
+   "position": [1840, 608],
+   "scale": 1,
+   "scroll": [0.9, 1],
+   "startingAnimation": "",
+   "zIndex": 90
+  },
+  {
+   "assetPath": "gameplay/stages/phillyStreets/philly-foreground",
+   "name": "phillyForeground",
+   "position": [88, 317],
+   "scale": 1,
+   "startingAnimation": "",
+   "zIndex": 100
+  },
+  {
+   "assetPath": "gameplay/stages/phillyStreets/puddle darnell",
+   "name": "Puddle Opponent",
+   "position": [529, 1111],
+   "scale": 1,
+   "startingAnimation": "",
+   "zIndex": 140
+  },
+  {
+   "assetPath": "gameplay/stages/phillyStreets/puddle pico",
+   "name": "Puddle Player",
+   "position": [1794, 1119],
+   "scale": 1,
+   "startingAnimation": "",
+   "zIndex": 200
+  },
+  {
+   "assetPath": "gameplay/stages/phillyStreets/spraycans",
+   "name": "spraycanPile",
+   "position": [920, 1045],
+   "scale": 1,
+   "startingAnimation": "",
+   "zIndex": 690
+  }
+ ],
+ "characters": {
+  "bf": {
+   "cameraOffsets": [-350, -100],
+   "position": [2151, 1228],
+   "zIndex": 400
+  },
+  "dad": {
+   "cameraOffsets": [500, -100],
+   "position": [920, 1310],
+   "zIndex": 350
+  },
+  "gf": {
+   "cameraOffsets": [0, 0],
+   "position": [1453, 1100],
+   "zIndex": 300
+  }
+ },
+ "cameraZoom": 0.77
 }

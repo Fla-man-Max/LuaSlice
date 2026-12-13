@@ -1,0 +1,54 @@
+import funkin.modding.module.Module;
+import funkin.play.PlayState;
+
+class PsychCallbackCleanupRegression extends Module
+{
+  var checked = false;
+
+  public function new() { super('psych-callback-cleanup-regression', 500); }
+
+  override function onUpdate(event)
+  {
+    var game = PlayState.instance;
+    if (checked || game == null || game.psychLua == null || game.psychLua.scripts.length == 0) return;
+    checked = true;
+    var host = game.psychLua;
+    var owner = host.scripts[0];
+    var path = owner.root + '/extra/callback-owner.txt';
+    if (!owner.execute('function luaFunctionProbe() return 71 end; luaReplacementProbe = 72;', 'cleanup-lua-originals'))
+      throw 'Could not install original Lua bindings';
+    if (!host.loadHScript(path, owner)) throw 'Could not load callback owner';
+    if (!owner.execute('assert(callbackCleanupProbe() == 41); assert(getHealth() == 123);', 'cleanup-before'))
+      throw 'Global callbacks were not installed';
+    if (!host.load(owner.path, owner.root, true)) throw 'Could not load callback observer';
+    if (!owner.execute('luaReplacementProbe = function() return 81 end;', 'cleanup-lua-replacement'))
+      throw 'Could not replace a global callback from Lua';
+    var observer = host.scripts[host.scripts.length - 1];
+    if (!observer.execute('assert(callbackCleanupProbe() == 41);', 'cleanup-later-script'))
+      throw 'Later script did not receive global callback';
+    if (!host.unloadHScript(path)) throw 'Could not unload callback owner';
+    if (!owner.execute('assert(type(localCleanupProbe) == "nil", "Local callback retained unloaded HScript"); assert(luaFunctionProbe() == 71, "Original Lua function was not restored"); assert(luaReplacementProbe() == 81, "A newer Lua binding was removed");', 'cleanup-local'))
+      throw 'Local callback or original Lua binding cleanup failed';
+    if (!owner.execute('assert(type(callbackCleanupProbe) == "nil", "Unloaded HScript callback remained registered");', 'cleanup-owner'))
+      throw 'Unloaded HScript callback remained in its owner';
+    if (!observer.execute('assert(type(callbackCleanupProbe) == "nil", "Unloaded HScript callback remained registered");', 'cleanup-observer'))
+      throw 'Unloaded HScript callback remained in another script';
+    game.health = 1;
+    if (!owner.execute('assert(getHealth() == 1, "Native callback was not restored");', 'cleanup-native'))
+      throw 'Native callback was not restored';
+    if (!host.load(owner.path, owner.root, true)) throw 'Could not load post-cleanup observer';
+    var later = host.scripts[host.scripts.length - 1];
+    if (!later.execute('assert(type(callbackCleanupProbe) == "nil"); assert(getHealth() == 1);', 'cleanup-new-script'))
+      throw 'New script inherited a callback from an unloaded HScript';
+    if (!host.loadHScript(path, owner)) throw 'Could not reload callback owner';
+    var replacement = owner.root + '/extra/callback-replacement.txt';
+    if (!host.loadHScript(replacement, observer)) throw 'Could not load replacement callback owner';
+    if (!host.unloadHScript(path)) throw 'Could not unload replaced callback owner';
+    if (!later.execute('assert(callbackCleanupProbe() == 42); assert(getHealth() == 124);', 'cleanup-replacement'))
+      throw 'Unloading an earlier HScript removed a replacement callback';
+    if (!host.unloadHScript(replacement)) throw 'Could not unload replacement callback owner';
+    if (!later.execute('assert(type(callbackCleanupProbe) == "nil"); assert(getHealth() == 1);', 'cleanup-replacement-native'))
+      throw 'Replacement callback cleanup did not restore the native callback';
+    trace('PSYCH_CALLBACK_CLEANUP_OK');
+  }
+}

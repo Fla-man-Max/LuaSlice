@@ -46,9 +46,32 @@ class Subtitles extends FlxSpriteGroup
     setText([], true);
   }
 
+  var eventText:String = '';
+  var eventTimeLeft:Float = 0;
+
+  /**
+   * Show a line of text for a while, on top of the lyrics file. Used by the Subtitles song event.
+   * @param text The text to show. HTML tags work like in the lyrics file.
+   * @param seconds How long it stays.
+   */
+  public function showEventText(text:String, seconds:Float):Void
+  {
+    eventText = text;
+    eventTimeLeft = seconds;
+    setText(text == '' ? [] : [text], text == '');
+  }
+
   override function update(elapsed:Float):Void
   {
     super.update(elapsed);
+
+    if (eventTimeLeft > 0)
+    {
+      eventTimeLeft -= elapsed;
+      if (eventTimeLeft > 0) return;
+      eventText = '';
+      setText([], true);
+    }
 
     if (assignedSound == null || subtitlesData == null) return;
 
@@ -72,6 +95,24 @@ class Subtitles extends FlxSpriteGroup
     {
       setText([], true);
     }
+  }
+
+  /**
+   * Get the lyrics file of a song, without the `.srt` ending.
+   * When Naughtyness is off, a `-clean` file next to it is used if the song has one.
+   * @param songId The song.
+   * @param variation The song's variation.
+   */
+  public static function lyricsFile(songId:String, variation:String):String
+  {
+    var base:String = 'gameplay/songs/$songId/subtitles/song-lyrics';
+    var suffix:String = variation != funkin.util.Constants.DEFAULT_VARIATION ? '-$variation' : '';
+    if (!funkin.Preferences.naughtyness)
+    {
+      var clean:String = base + '-clean' + suffix;
+      if (Paths.srt(clean, false).exists()) return clean;
+    }
+    return base + suffix;
   }
 
   /**

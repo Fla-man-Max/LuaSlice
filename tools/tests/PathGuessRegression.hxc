@@ -1,0 +1,28 @@
+import funkin.modding.module.Module;
+import funkin.modding.compat.Paths as LegacyPaths;
+
+class PathGuessRegression extends Module
+{
+  var elapsed = 0.0;
+  var checked = false;
+
+  public function new() { super('path-guess-regression', 500); }
+
+  override function onUpdate(event)
+  {
+    if (checked) return;
+    elapsed += event.elapsed;
+    if (elapsed < 2) return;
+    checked = true;
+    var expected = 'assets/images/luaslice-path-guess.png';
+    if (LegacyPaths.getPath('luaslice-path-guess.png', 'default', false) != expected)
+      throw 'The legacy image fallback fixture did not resolve';
+    var aliases = LegacyPaths.legacyAssetPaths();
+    if (aliases.exists('assets/luaslice-path-guess.png'))
+      throw 'A runtime filename guess became a permanent filesystem alias';
+    LegacyPaths.clearGuessedPaths();
+    if (LegacyPaths.getPath('luaslice-path-guess.png', 'default', false) != expected)
+      throw 'Clearing guessed paths broke subsequent legacy lookup';
+    trace('PATH_GUESS_REGRESSION_OK');
+  }
+}

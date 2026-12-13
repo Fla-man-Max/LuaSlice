@@ -1,0 +1,66 @@
+import flixel.FlxG;
+import funkin.modding.module.Module;
+import funkin.ui.debug.charting.ChartEditorState;
+import funkin.ui.debug.charting.toolboxes.ChartEditorShortcutsToolbox;
+import funkin.data.song.SongData.SongEventData;
+import funkin.data.song.SongData.SongNoteData;
+import funkin.data.song.SongDataUtils;
+import haxe.ui.components.Button;
+import haxe.ui.events.MouseEvent;
+
+class ChartShortcutClipboardRegression extends Module
+{
+  var phase = 0;
+  var elapsed = 0.0;
+  var toolbox = null;
+  public function new() { super('chart-shortcut-clipboard-regression', 500); }
+  function tap(id) { toolbox.findComponent(id, Button).dispatch(new MouseEvent(MouseEvent.CLICK)); }
+  override function onUpdate(event)
+  {
+    elapsed += event.elapsed;
+    if (phase == 0 && elapsed > 2)
+    {
+      phase = 1; elapsed = 0; FlxG.autoPause = false;
+      FlxG.switchState(() -> new ChartEditorState({loadFromTemplate: 'tutorial'}));
+    }
+    else if (phase == 1 && elapsed > 2 && Std.isOfType(FlxG.state, ChartEditorState))
+    {
+      phase = 2; elapsed = 0;
+      toolbox = ChartEditorShortcutsToolbox.open(FlxG.state);
+    }
+    else if (phase == 2 && elapsed > 0.4)
+    {
+      phase = 3;
+      var editor = FlxG.state;
+      var focus = new SongEventData(1500, 'FocusCamera', {char: 0});
+      editor.currentSongChartEventData.push(focus);
+      editor.currentNoteSelection = [];
+      editor.currentEventSelection = [focus];
+      var count = editor.currentSongChartEventData.length;
+      tap('shortcut-cut');
+      var confirm = toolbox.findComponent('shortcut-confirm', Button);
+      if (confirm != null) confirm.dispatch(new MouseEvent(MouseEvent.CLICK));
+      if (editor.currentSongChartEventData.length != count) throw 'Cut Selected Notes removed an event-only selection';
+      var note = new SongNoteData(2000, 0, 0, '');
+      editor.currentSongChartNoteData.push(note);
+      editor.currentNoteSelection = [note];
+      editor.currentEventSelection = [focus];
+      tap('shortcut-copy');
+      var copied = SongDataUtils.readItemsFromClipboard();
+      if (copied.notes.length != 1 || copied.events.length != 0) throw 'Copy Selected Notes copied selected events';
+      tap('shortcut-cut');
+      tap('shortcut-confirm');
+      if (editor.currentSongChartEventData.length != count || editor.currentSongChartNoteData.contains(note))
+        throw 'Cut Selected Notes did not limit removal to the selected note';
+      editor.undoLastCommand();
+      SongDataUtils.writeItemsToClipboard({valid: true, notes: [new SongNoteData(0, 1, 0, '')], events: [new SongEventData(0, 'FocusCamera', {char: 1})]});
+      editor.scrollPositionInMs = 3000;
+      editor.playheadPositionInMs = 0;
+      var notesBefore = editor.currentSongChartNoteData.length;
+      tap('shortcut-paste');
+      if (editor.currentSongChartEventData.length != count || editor.currentSongChartNoteData.length != notesBefore + 1)
+        throw 'Paste Notes also pasted events or did not paste the note';
+      trace('CHART_SHORTCUT_CLIPBOARD_OK');
+    }
+  }
+}

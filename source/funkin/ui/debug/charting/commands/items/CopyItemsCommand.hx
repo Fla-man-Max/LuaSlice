@@ -45,20 +45,14 @@ class CopyItemsCommand implements ChartEditorCommand
   /**
    * Build a clipboard object from the given notes, events, and sub-beats.
    */
-  public static function buildClipboard(state:ChartEditorState, notes:Array<SongNoteData>, events:Array<SongEventData>,
-      subBeats:Array<Float>):SongClipboardItems
+  public static function buildClipboard(state:ChartEditorState, notes:Array<SongNoteData>, events:Array<SongEventData>, subBeats:Array<Float>):SongClipboardItems
   {
     var earliest:Float = Math.POSITIVE_INFINITY;
     for (note in notes) if (note.time < earliest) earliest = note.time;
     for (event in events) if (event.time < earliest) earliest = event.time;
     for (time in subBeats) if (time < earliest) earliest = time;
 
-    var timeOffset:Float = 0;
-    if (earliest != Math.POSITIVE_INFINITY)
-    {
-      var step:Float = Conductor.instance.getTimeInSteps(earliest);
-      timeOffset = Conductor.instance.getStepTimeInMs(Math.floor(step / state.noteSnapRatio + 0.0001) * state.noteSnapRatio);
-    }
+    var timeOffset:Float = (earliest != Math.POSITIVE_INFINITY) ? earliest : 0;
 
     var sortedSubBeats:Array<Float> = subBeats.copy();
     sortedSubBeats.sort((a, b) -> a < b ? -1 : (a > b ? 1 : 0));
@@ -66,10 +60,7 @@ class CopyItemsCommand implements ChartEditorCommand
       notes: SongDataUtils.buildNoteClipboard(notes, timeOffset),
       events: SongDataUtils.buildEventClipboard(events, timeOffset),
       subBeats: [for (time in sortedSubBeats) time - timeOffset],
-      subBeatSnaps: [
-        for (time in sortedSubBeats)
-          ChartEditorSubBeatHandler.subBeatSnapOf(state.currentSongChartData?.editorData, time) ?? 0
-      ]
+      subBeatSnaps: [for (time in sortedSubBeats) ChartEditorSubBeatHandler.subBeatSnapOf(state.currentSongChartData?.editorData, time) ?? 0]
     };
   }
 
@@ -92,13 +83,14 @@ class CopyItemsCommand implements ChartEditorCommand
           note.playNoteAnimation();
           var prevX:Float = note.scale.x;
           var prevY:Float = note.scale.y;
+          var prevAngle:Float = note.angle;
 
           note.scale.x *= 1.2;
           note.scale.y *= 1.2;
 
-          note.angle = FlxG.random.bool() ? -10 : 10;
+          note.angle = prevAngle + (FlxG.random.bool() ? -10 : 10);
           FlxTween.tween(note, {
-            'angle': 0
+            'angle': prevAngle
           }, 0.8, {
             ease: FlxEase.elasticOut
           });

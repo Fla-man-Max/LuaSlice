@@ -233,6 +233,7 @@ class PsychLuaNotes
     }
     var center = hold.x + hold.width / 2;
     hold.loadGraphic(texture.graphic);
+    hold.builtHoldNoteStyleId = null;
     hold.isPixel = false;
     hold.antialiasing = true;
     hold.zoom = scale;
@@ -266,6 +267,7 @@ class PsychLuaNotes
     holdTextures.set(cacheKey, {graphic: packed, capHeight: packed.height});
     var center = hold.x + hold.width / 2;
     hold.loadGraphic(packed);
+    hold.builtHoldNoteStyleId = null;
     hold.isPixel = true;
     hold.antialiasing = false;
     hold.zoom = scale;
@@ -315,22 +317,24 @@ class PsychLuaNotes
   {
     if (host.game.isBotPlayMode && read(note, 'ignoreNote') == true) return true;
     if (read(note, 'hitCausesMiss') != true) return false;
+    if (!host.beforeNoteHit(note)) return true;
     var miss = new NoteScriptEvent(NOTE_MISS, note, -Math.abs(read(note, 'missHealth')), 0, true);
     hurtMiss = true;
     try host.game.dispatchEvent(miss) catch (error:Dynamic) { hurtMiss = false; throw error; }
     hurtMiss = false;
     if (miss.eventCanceled) return true;
     host.game.onNoteMiss(note, miss.playSound, miss.healthChange);
-    host.call('goodNoteHit', [host.notes().indexOf(note), cast(note.direction, Int), note.kind, false]);
+    final index = host.liveNoteIndex(note);
     note.hasBeenHit = true;
     if (note.holdNoteSprite != null) note.holdNoteSprite.kill();
+    host.afterNoteHit(note, index);
     note.kill();
     return true;
   }
 
   public function playSplash(note:NoteSprite):Bool
   {
-    if (!host.game.playerStrumline.showNotesplash) return true;
+    if (!host.game.playerStrumline.showNotesplash || !Preferences.noteSplashes) return true;
     if (read(note, 'noteSplashDisabled') == true) return true;
     var name:String = read(note, 'noteSplashTexture');
     if (name == '') return false;

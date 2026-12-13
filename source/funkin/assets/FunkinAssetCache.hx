@@ -237,6 +237,10 @@ class FunkinAssetCache implements OpenFLIAssetCache
     FunkinBitmapFrontend.instance.forceClear();
     stagedBitmapData.clearCache(clearPermanent);
 
+    #if FEATURE_HAXEUI
+    purgeHaxeUIAssets();
+    #end
+
     assetListCaches = [];
     assetListBaseCache = null;
   }
@@ -373,7 +377,13 @@ class FunkinAssetCache implements OpenFLIAssetCache
 
     // Perform garbage collection here, after we deleted a bunch of stuff, to free the memory we're no longer using.
     #if (cpp || neko || js)
-    if (garbageCollect) funkin.util.MemoryUtil.collect(true);
+    if (garbageCollect)
+    {
+      funkin.util.MemoryUtil.collect(true);
+      #if cpp
+      if (funkin.Preferences.memoryCleanup) funkin.util.MemoryUtil.compact();
+      #end
+    }
     #end
   }
 
@@ -483,6 +493,19 @@ class FunkinAssetCache implements OpenFLIAssetCache
   public function getSound(id:String):Null<Sound>
   {
     return stagedSound.get(id);
+  }
+
+  /**
+   * Get a Sound prepped up for streaming, if the bytes exist in cache.
+   * @param id The asset id of the Sound.
+   * @return The Sound, if the bytes are in the cache, or `null` otherwise.
+   */
+  public function getMusic(id:String):Null<Sound>
+  {
+    var bytes = getBytes(id);
+    if (bytes == null) return null;
+
+    return Sound.fromAudioBuffer(lime.media.AudioBuffer.fromBytes(bytes, true));
   }
 
   /**
@@ -787,7 +810,6 @@ class FunkinAssetCache implements OpenFLIAssetCache
         .loadBitmapData(assetPath.toString(), false, !assetPath.needsPixelData, !assetPath.needsPixelData)
         .then((bitmapData:BitmapData) ->
         {
-          bitmapData.toGPU(false);
           setBitmapData(assetPath.toString(), bitmapData);
           return Future.withValue(bitmapData);
         });
@@ -894,7 +916,7 @@ class FunkinAssetCache implements OpenFLIAssetCache
     }
     else
     {
-      return Font.loadFromFile(assetPath.toString()).then((font:Font) ->
+      return OpenFLAssets.loadFont(assetPath.toString(), false).then((font:Font) ->
       {
         if (font == null) return cast Future.withError('Font did not load: ${assetPath.toString()}');
 

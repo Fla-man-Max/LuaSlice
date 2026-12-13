@@ -2,9 +2,10 @@ package funkin.data.character;
 
 import funkin.data.animation.AnimationData;
 import funkin.util.VersionUtil;
+import funkin.util.tools.ISerializable;
 
 @:nullSafety
-class CharacterData
+class CharacterData implements ISerializable
 {
   /**
    * The semantic version number of the character data JSON format.
@@ -37,6 +38,23 @@ class CharacterData
    */
   @:optional
   public var scale:Null<Float>;
+
+  /**
+   * Declares that this character is a variation of another character.
+   *
+   * This is the canonical format. Keep the relationship on the variation
+   * itself so there is a single source of truth and no duplicated parent-side
+   * map that can become stale:
+   *
+   * ```json
+   * "variation": {
+   *   "parent": "bf",
+   *   "name": "Dark"
+   * }
+   * ```
+   */
+  @:optional
+  public var variation:Null<CharacterVariationData>;
 
   /**
    * Optional data about the health icon for the character.
@@ -80,6 +98,9 @@ class CharacterData
    */
   @:optional @:default(1.0)
   public var danceEvery:Null<Float>;
+
+  @:optional
+  public var healthBarColor:Null<Array<Int>>;
 
   /**
    * The minimum duration that a character will play a note animation for, in beats.
@@ -177,6 +198,30 @@ class CharacterData
   {
     this.version = CharacterRegistry.CHARACTER_DATA_VERSION;
     this.name = name;
+  }
+
+  /**
+   * Convert this CharacterData into a JSON string.
+   *
+   * @param pretty Whether to use pretty formatting on the output.
+   * @return This object, converted into a JSON string.
+   */
+  public function serialize(pretty:Bool = true,
+    ?params:json2object.JsonWriterParams):String
+  {
+    // Update generatedBy and version before writing.
+    updateVersionToLatest();
+
+    var writer = new json2object.JsonWriter<CharacterData>(params ?? {
+      ignoreNullOptionals: true,
+      ignoreDefaults: true
+    });
+    return writer.write(this, pretty ? ' ' : null);
+  }
+
+  public function updateVersionToLatest():Void
+  {
+    this.version = CharacterRegistry.CHARACTER_DATA_VERSION;
   }
 
   /**
@@ -409,6 +454,22 @@ enum abstract CharacterRenderType(String) from String to String
    * Renders the character using a custom method.
    */
   public var Custom = 'custom';
+}
+
+/**
+ * Canonical relationship metadata stored on a variation character.
+ */
+typedef CharacterVariationData =
+{
+  /**
+   * ID of the base character this variation belongs to.
+   */
+  var parent:String;
+
+  /**
+   * Optional label shown in editor variation selectors.
+   */
+  @:optional var ?name:Null<String>;
 }
 
 /**

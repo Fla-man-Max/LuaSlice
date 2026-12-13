@@ -3,51 +3,56 @@
   "name": "Pixel",
   "author": "Moawling",
   "fallback": "funkin",
+  "rgb": {
+    "enabled": true,
+    "baseBody": [0, 255, 0],
+    "baseOutline": [0, 49, 0]
+  },
   "assets": {
     "note": {
-      "assetPath": "gameplay/notestyles/pixel/notes",
+      "assetPath": "gameplay/notestyles/pixel/notes-RGB",
       "scale": 6.0,
       "isPixel": true,
       "data": {
-        "left": { "prefix": "noteLeft" },
-        "down": { "prefix": "noteDown" },
+        "left": { "prefix": "noteUp" },
+        "down": { "prefix": "noteUp" },
         "up": { "prefix": "noteUp" },
-        "right": { "prefix": "noteRight" }
+        "right": { "prefix": "noteUp" }
       }
     },
     "noteStrumline": {
-      "assetPath": "gameplay/notestyles/pixel/notes",
+      "assetPath": "gameplay/notestyles/pixel/notes-RGB",
       "scale": 6.0,
       "offsets": [28, 32],
       "isPixel": true,
       "data": {
-        "leftStatic": { "prefix": "staticLeft0" },
-        "leftPress": { "prefix": "pressedLeft0" },
-        "leftConfirm": { "prefix": "confirmLeft0" },
-        "leftConfirmHold": { "prefix": "confirmLeft0" },
-        "downStatic": { "prefix": "staticDown0" },
-        "downPress": { "prefix": "pressedDown0" },
-        "downConfirm": { "prefix": "confirmDown0" },
-        "downConfirmHold": { "prefix": "confirmDown0" },
+        "leftStatic": { "prefix": "staticUp0" },
+        "leftPress": { "prefix": "pressedUp0" },
+        "leftConfirm": { "prefix": "confirmUp0" },
+        "leftConfirmHold": { "prefix": "confirmUp0" },
+        "downStatic": { "prefix": "staticUp0" },
+        "downPress": { "prefix": "pressedUp0" },
+        "downConfirm": { "prefix": "confirmUp0" },
+        "downConfirmHold": { "prefix": "confirmUp0" },
         "upStatic": { "prefix": "staticUp0" },
         "upPress": { "prefix": "pressedUp0" },
         "upConfirm": { "prefix": "confirmUp0" },
         "upConfirmHold": { "prefix": "confirmUp0" },
-        "rightStatic": { "prefix": "staticRight0" },
-        "rightPress": { "prefix": "pressedRight0" },
-        "rightConfirm": { "prefix": "confirmRight0" },
-        "rightConfirmHold": { "prefix": "confirmRight0" }
+        "rightStatic": { "prefix": "staticUp0" },
+        "rightPress": { "prefix": "pressedUp0" },
+        "rightConfirm": { "prefix": "confirmUp0" },
+        "rightConfirmHold": { "prefix": "confirmUp0" }
       }
     },
     "holdNote": {
-      "assetPath": "gameplay/notestyles/pixel/note-holds",
+      "assetPath": "gameplay/notestyles/pixel/note-holds-RGB",
       "scale": 6.0,
       "offsets": [2, 1],
       "isPixel": true,
       "data": {}
     },
     "noteSplash": {
-      "assetPath": "gameplay/notestyles/pixel/pixel-note-splash",
+      "assetPath": "gameplay/notestyles/pixel/pixel-note-splash-RGB",
       "scale": 4.0,
       "alpha": 1.0,
       "isPixel": true,
@@ -58,29 +63,29 @@
         "framerateVariance": 2,
         "enabled": true,
         "leftSplashes": [
-          { "prefix": "purple1" },
-          { "prefix": "purple2" },
-          { "prefix": "purple3" }
+          { "prefix": "splash1" },
+          { "prefix": "splash2" },
+          { "prefix": "splash3" }
         ],
         "rightSplashes": [
-          { "prefix": "orange1" },
-          { "prefix": "orange2" },
-          { "prefix": "orange3" }
+          { "prefix": "splash1" },
+          { "prefix": "splash2" },
+          { "prefix": "splash3" }
         ],
         "upSplashes": [
-          { "prefix": "green1" },
-          { "prefix": "green2" },
-          { "prefix": "green3" }
+          { "prefix": "splash1" },
+          { "prefix": "splash2" },
+          { "prefix": "splash3" }
         ],
         "downSplashes": [
-          { "prefix": "blue1" },
-          { "prefix": "blue2" },
-          { "prefix": "blue3" }
+          { "prefix": "splash1" },
+          { "prefix": "splash2" },
+          { "prefix": "splash3" }
         ]
       }
     },
     "holdNoteCover": {
-      "assetPath": "gameplay/notestyles/pixel/pixel-note-hold-cover",
+      "assetPath": "gameplay/notestyles/pixel/pixel-note-hold-cover-RGB",
       "scale": 6.0,
       "isPixel": true,
       "offsets": [29, -4],
@@ -116,25 +121,28 @@
     },
     "countdownTwo": {
       "data": {
-        "audioPath": "gameplay/notestyles/pixel/countdown/sound/intro-two"
+        "audioPath": "gameplay/notestyles/pixel/countdown/sound/intro-two",
+        "frameName": "ready0000"
       },
-      "assetPath": "gameplay/notestyles/pixel/countdown/graphics/ready",
+      "assetPath": "gameplay/notestyles/pixel/countdown/graphics/countdown-pixel",
       "scale": 6.0,
       "isPixel": true
     },
     "countdownOne": {
       "data": {
-        "audioPath": "gameplay/notestyles/pixel/countdown/sound/intro-one"
+        "audioPath": "gameplay/notestyles/pixel/countdown/sound/intro-one",
+        "frameName": "set0000"
       },
-      "assetPath": "gameplay/notestyles/pixel/countdown/graphics/set",
+      "assetPath": "gameplay/notestyles/pixel/countdown/graphics/countdown-pixel",
       "scale": 6.0,
       "isPixel": true
     },
     "countdownGo": {
       "data": {
-        "audioPath": "gameplay/notestyles/pixel/countdown/sound/intro-go"
+        "audioPath": "gameplay/notestyles/pixel/countdown/sound/intro-go",
+        "frameName": "go0000"
       },
-      "assetPath": "gameplay/notestyles/pixel/countdown/graphics/go",
+      "assetPath": "gameplay/notestyles/pixel/countdown/graphics/countdown-pixel",
       "scale": 6.0,
       "isPixel": true
     },
@@ -207,6 +215,11 @@
       "assetPath": "gameplay/notestyles/pixel/popup/digit-9",
       "isPixel": true,
       "scale": 4.2
+    },
+    "comboWord": {
+      "assetPath": "gameplay/notestyles/pixel/popup/combo",
+      "isPixel": true,
+      "scale": 3.5
     }
   }
 }

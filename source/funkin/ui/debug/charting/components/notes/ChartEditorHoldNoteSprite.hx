@@ -105,10 +105,17 @@ class ChartEditorHoldNoteSprite extends SustainTrail
     zoom *= 0.9;
     zoom *= ChartEditorState.GRID_SIZE / Strumline.STRUMLINE_SIZE;
 
-    graphicWidth = graphic.width / 8 * zoom; // amount of notes * 2
+    holdRgbStyle = noteStyle.isRgb() ? noteStyle : null;
+    holdColumns = holdRgbStyle != null ? 2 : 8;
+    @:nullSafety(Off)
+    {
+      if (holdRgbStyle == null) shader = null;
+    }
+
+    graphicWidth = graphic.width / holdColumns * zoom; // amount of notes * 2
     graphicHeight = sustainLength * 0.45; // sustainHeight
 
-    flipY = false;
+    flipY = parentState != null && parentState.isViewDownscroll;
 
     alpha = 1.0;
 
@@ -177,7 +184,7 @@ class ChartEditorHoldNoteSprite extends SustainTrail
     active = true;
     visible = true;
     alpha = 1.0;
-    graphicWidth = graphic.width / 8 * zoom; // amount of notes * 2
+    graphicWidth = graphic.width / holdColumns * zoom; // amount of notes * 2
 
     updateHitbox();
   }
@@ -219,12 +226,14 @@ class ChartEditorHoldNoteSprite extends SustainTrail
   /**
    * Return whether a hold note, if placed in the scene, would be visible.
    */
-  public static function wouldHoldNoteBeVisible(viewAreaBottom:Float, viewAreaTop:Float, noteData:SongNoteData, ?origin:FlxObject):Bool
+  public static function wouldHoldNoteBeVisible(viewAreaBottom:Float, viewAreaTop:Float, noteData:SongNoteData, ?origin:FlxObject, ?state:ChartEditorState):Bool
   {
     var noteHeight:Float = ChartEditorTimeScale.lengthToPixels(noteData.time, noteData.length, noteData.getStepLength());
     var stepTime:Float = inline noteData.getStepTime();
-    var notePosY:Float = ChartEditorTimeScale.timeToPixels(noteData.time, stepTime);
+    var notePosY:Float = ChartEditorTimeScale.timeToPixels(noteData.time, stepTime) * ChartEditorTimeScale.VIEW_DIRECTION;
+    if (ChartEditorTimeScale.VIEW_DIRECTION < 0) notePosY -= noteHeight;
     if (origin != null) notePosY += origin.y;
+    if (state != null && origin != null) notePosY = state.transformChartY(notePosY, noteHeight);
 
     // True if the note is above the view area.
     var aboveViewArea = (notePosY + noteHeight < viewAreaTop);
@@ -238,6 +247,12 @@ class ChartEditorHoldNoteSprite extends SustainTrail
   public function updateHoldNotePosition(?origin:FlxObject):Void
   {
     if (this.noteData == null) return;
+
+    if (flipY != parentState.isViewDownscroll)
+    {
+      flipY = parentState.isViewDownscroll;
+      updateClipping();
+    }
 
     var cursorColumn:Int = (overrideData != null) ? overrideData : this.noteData.data;
 
@@ -264,10 +279,13 @@ class ChartEditorHoldNoteSprite extends SustainTrail
     // Notes far in the song will start far down, but the group they belong to will have a high negative offset.
     // noteData.getStepTime() returns a calculated value which accounts for BPM changes
     var overrideStep:Null<Float> = overrideStepTime;
-    var stepTime:Float = (overrideStep != null) ? overrideStep : inline this.noteData.getStepTime();
+    var stepTime:Float = (overrideStep != null) ? overrideStep :
+    inline this.noteData.getStepTime();
     if (stepTime >= 0)
     {
       this.y = (overrideStep != null) ? ChartEditorTimeScale.stepToPixels(overrideStep) : ChartEditorTimeScale.timeToPixels(this.noteData.time, stepTime);
+      this.y *= ChartEditorTimeScale.VIEW_DIRECTION;
+      if (parentState.isViewDownscroll) this.y -= this.graphicHeight;
     }
 
     this.x += ChartEditorState.GRID_SIZE / 2;

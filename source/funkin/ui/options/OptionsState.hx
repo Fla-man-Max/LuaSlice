@@ -58,12 +58,23 @@ class OptionsState extends MusicBeatState
 
   override function create():Void
   {
+    smoothTransition = true;
     instance = this;
+    FunkinSound.playMusicTrack(Paths.music('ui/main-menu/freaky-menu'), {
+      persist: true
+    });
 
     persistentUpdate = true;
 
     #if FEATURE_LAG_ADJUSTMENT
-    drumsBG = FunkinSound.load(Paths.music('ui/input-offsets/drums-loop').audio().toFlxSoundAsset(), 0, true, false, false, false);
+    drumsBG = FunkinSound.loadSound(Paths.music('ui/input-offsets/drums-loop').audio(), {
+      volume: 0,
+      looped: true,
+      autoDestroy: false,
+      autoPlay: false,
+      persist: false,
+      stream: true
+    });
     #end
 
     var menuBG = new FlxSprite().loadGraphic(Paths.image('ui/main-menu/menu-bg').toFlxGraphicAsset());
@@ -82,8 +93,11 @@ class OptionsState extends MusicBeatState
     add(optionsCodex);
 
     var options:OptionsMenu = optionsCodex.addPage(Options, new OptionsMenu());
-    var preferences:PreferencesMenu = optionsCodex.addPage(Preferences, new PreferencesMenu());
+    var preferences:PreferencesMenu = optionsCodex.addPage(Preferences, new MiscMenu());
+    var gameplay:GameplayMenu = optionsCodex.addPage(Gameplay, new GameplayMenu());
+    var visuals:VisualsMenu = optionsCodex.addPage(Visuals, new VisualsMenu());
     var performance:PerformanceMenu = optionsCodex.addPage(Performance, new PerformanceMenu());
+    var noteColors:NoteColorsMenu = optionsCodex.addPage(Colors, new NoteColorsMenu());
     #if FEATURE_TOUCH_CONTROLS
     var arrows:ArrowsMenu = optionsCodex.addPage(Arrows, new ArrowsMenu());
     #end
@@ -101,7 +115,10 @@ class OptionsState extends MusicBeatState
       options.onExit.add(exitToMainMenu);
       controls.onExit.add(exitControls);
       preferences.onExit.add(optionsCodex.switchPage.bind(Options));
+      gameplay.onExit.add(optionsCodex.switchPage.bind(Options));
+      visuals.onExit.add(optionsCodex.switchPage.bind(Options));
       performance.onExit.add(optionsCodex.switchPage.bind(Options));
+      noteColors.onExit.add(optionsCodex.switchPage.bind(Options));
       #if FEATURE_TOUCH_CONTROLS
       arrows.onExit.add(optionsCodex.switchPage.bind(Options));
       #end
@@ -137,11 +154,12 @@ class OptionsState extends MusicBeatState
     }
     FlxG.sound.music.fadeOut(0.5, 0, function(tw)
     {
-      FunkinSound.playMusic('ui/main-menu/freaky-menu/freaky-menu', {
-        startingVolume: 0,
+      FunkinSound.playMusicTrack(Paths.music('ui/main-menu/freaky-menu'), {
+        volume: 0,
         overrideExisting: true,
-        restartTrack: true,
-        persist: true
+        forceRestart: true,
+        persist: true,
+        stream: true
       });
       FlxG.sound.music.fadeIn(0.5, 1);
     });
@@ -175,7 +193,7 @@ class OptionsState extends MusicBeatState
     backState = null;
     if (targetState != null)
     {
-      funkin.ui.quickpanel.QuickPanelGroup.stopMusic();
+      funkin.ui.quickpanel.QuickPanelState.stopMusic();
       var isCompiled:Bool = funkin.modding.CppiaScripts.exists(targetState);
       var state:MusicBeatState = isCompiled ? cast funkin.modding.CppiaScripts.create(targetState) : MusicBeatState.scriptInit(targetState);
       var queryAssetsFunc = MusicBeatState.scriptStaticHasFunc(
@@ -227,7 +245,7 @@ class OptionsState extends MusicBeatState
       case IMAGE:
         results.appendUnique([Paths.image('ui/main-menu/menu-bg')]);
 
-      case SOUND:
+      case MUSIC:
         results.appendUnique([Paths.music('ui/main-menu/freaky-menu').audio()]);
 
         #if FEATURE_LAG_ADJUSTMENT
@@ -275,8 +293,11 @@ class OptionsMenu extends Page<OptionsMenuPageName>
     super();
     add(items = new TextMenuList());
 
-    createItem('PREFERENCES', function() codex.switchPage(Preferences));
+    createItem('GAMEPLAY', function() codex.switchPage(Gameplay));
+    createItem('VISUALS', function() codex.switchPage(Visuals));
     createItem('PERFORMANCE', function() codex.switchPage(Performance));
+    createItem('NOTE COLORS', function() codex.switchPage(Colors));
+    createItem('MISC', function() codex.switchPage(Preferences));
     #if FEATURE_TOUCH_CONTROLS
     createItem('ARROWS', function() codex.switchPage(Arrows));
     #end
@@ -292,11 +313,12 @@ class OptionsMenu extends Page<OptionsMenuPageName>
     {
       var switchToOffsets = function()
       {
-        FunkinSound.playMusic('ui/input-offsets/offsets-loop/offsets-loop', {
-          startingVolume: 0,
+        FunkinSound.playMusicTrack(Paths.music('ui/input-offsets/offsets-loop'), {
+          volume: 0,
           overrideExisting: true,
-          restartTrack: true,
-          loop: true
+          forceRestart: true,
+          looped: true,
+          stream: true
         });
         OptionsState.instance.drumsBG.play(true);
         FlxG.sound.music.fadeIn(1, 1);
@@ -320,27 +342,6 @@ class OptionsMenu extends Page<OptionsMenuPageName>
     createItem('RESTORE PURCHASES', function()
     {
       InAppPurchasesUtil.restorePurchases();
-    });
-    #end
-    #if android
-    #if FEATURE_DEBUG_MENU
-    createItem('OPEN DEBUG MENU', function()
-    {
-      OptionsState.backState = null;
-      Transition.switchState(() -> new funkin.ui.debug.DebugMenuState(), {
-        assetQuery: funkin.ui.debug.DebugMenuSubState.queryAssets,
-        transition: None,
-        shouldPurgeCache: false
-      });
-    });
-    #end
-    #elseif (FEATURE_TOUCH_CONTROLS || web)
-    createItem('OPEN MOD MENU', function()
-    {
-      funkin.ui.transition.Transition.switchState(() -> new funkin.ui.modmenu.ModMenuState(), {
-        assetQuery: funkin.ui.modmenu.ModMenuState.queryAssets,
-        transition: Throbber
-      });
     });
     #end
     // Create an object for the camera to track.
@@ -406,6 +407,37 @@ class OptionsMenu extends Page<OptionsMenuPageName>
     item.fireInstantly = fireInstantly;
     item.screenCenter(X);
     return item;
+  }
+
+  public function addLuaOptionsItem(label:String, callback:Void->Void):TextMenuItem
+  {
+    return createItem(label, callback);
+  }
+
+  public function moveLuaOptionsItemToPosition(item:TextMenuItem, position:Int):Void
+  {
+    if (item == null || !items.members.contains(item)) return;
+    items.members.remove(item);
+    items.members.insert(Std.int(Math.max(0, Math.min(position, items.members.length))), item);
+    repositionLuaOptionsItems();
+  }
+
+  public function moveLuaOptionsItemBefore(item:TextMenuItem, before:String):Void
+  {
+    final target = items.getItem(before);
+    if (target == null || target == item) return;
+    final index = items.members.indexOf(target);
+    if (index >= 0) moveLuaOptionsItemToPosition(item, index);
+  }
+
+  public function repositionLuaOptionsItems():Void
+  {
+    for (index => entry in items.members)
+    {
+      if (entry == null) continue;
+      entry.ID = index;
+      entry.y = 100 + index * 100;
+    }
   }
 
   override function update(elapsed:Float):Void
@@ -474,6 +506,8 @@ enum abstract OptionsMenuPageName(String) to PageName
   public var Colors = 'colors';
   public var Mods = 'mods';
   public var Preferences = 'preferences';
+  public var Gameplay = 'gameplay';
+  public var Visuals = 'visuals';
   public var Performance = 'performance';
   public var Arrows = 'arrows';
   public var Offsets = 'offsets';

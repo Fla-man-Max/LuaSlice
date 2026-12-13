@@ -16,15 +16,15 @@ class SpookyMansionStage extends Stage
     super('spookyMansion');
   }
 
-  function queryAssets(type:String):Array<AssetPath>
+  public static function queryAssets(type:String, entryId:String, params:Dynamic = null):Array<AssetPath>
   {
-    var results:Array<AssetPath> = super.queryAssets(type);
+    var results:Array<AssetPath> = Stage.queryAssets(type, entryId, params);
 
     switch (type)
     {
       case 'SOUND':
-        results.push(Paths.sound('gameplay/stages/spookyMansion/sounds/thunder-1'));
-        results.push(Paths.sound('gameplay/stages/spookyMansion/sounds/thunder-2'));
+        results.push(NewPaths.sound('gameplay/stages/spookyMansion/sounds/thunder-1'));
+        results.push(NewPaths.sound('gameplay/stages/spookyMansion/sounds/thunder-2'));
     }
 
     return results;
@@ -45,7 +45,7 @@ class SpookyMansionStage extends Stage
   {
     if (playSound)
     {
-      FunkinSound.playOnce(NewPaths.soundRandom('gameplay/stages/spookyMansion/sounds/thunder-', 1, 2).toFlxSoundAsset(), 1.0);
+      FunkinSound.playSoundOnce(NewPaths.soundRandom('gameplay/stages/spookyMansion/sounds/thunder-', 1, 2), {volume: 1.0});
     }
 
     getNamedProp('halloweenBG').animation.play('lightning');

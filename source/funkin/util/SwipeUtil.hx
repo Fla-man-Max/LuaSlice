@@ -202,7 +202,7 @@ class SwipeUtil
   static inline function get_justSwipedUp():Bool
   {
     #if FEATURE_TOUCH_CONTROLS
-    final swipe:FlxSwipe = (FlxG.swipes.length > 0) ? FlxG.swipes[0] : null;
+    final swipe:Null<FlxSwipe> = (FlxG.swipes.length > 0) ? FlxG.swipes[0] : null;
     if (swipe == null) return false;
     return swipe.degrees > 45 && swipe.degrees < 135 && swipe.distance > MIN_SWIPE_DISTANCE;
     #else
@@ -214,7 +214,7 @@ class SwipeUtil
   static inline function get_justSwipedRight():Bool
   {
     #if FEATURE_TOUCH_CONTROLS
-    final swipe:FlxSwipe = (FlxG.swipes.length > 0) ? FlxG.swipes[0] : null;
+    final swipe:Null<FlxSwipe> = (FlxG.swipes.length > 0) ? FlxG.swipes[0] : null;
     if (swipe == null) return false;
     return swipe.degrees > -45 && swipe.degrees < 45 && swipe.distance > MIN_SWIPE_DISTANCE;
     #else
@@ -226,7 +226,7 @@ class SwipeUtil
   static inline function get_justSwipedLeft():Bool
   {
     #if FEATURE_TOUCH_CONTROLS
-    final swipe:FlxSwipe = (FlxG.swipes.length > 0) ? FlxG.swipes[0] : null;
+    final swipe:Null<FlxSwipe> = (FlxG.swipes.length > 0) ? FlxG.swipes[0] : null;
     if (swipe == null) return false;
     return (swipe.degrees > 135 || swipe.degrees < -135) && swipe.distance > MIN_SWIPE_DISTANCE;
     #else
@@ -238,7 +238,7 @@ class SwipeUtil
   static inline function get_justSwipedDown():Bool
   {
     #if FEATURE_TOUCH_CONTROLS
-    final swipe:FlxSwipe = (FlxG.swipes.length > 0) ? FlxG.swipes[0] : null;
+    final swipe:Null<FlxSwipe> = (FlxG.swipes.length > 0) ? FlxG.swipes[0] : null;
     if (swipe == null) return false;
     return swipe.degrees > -135 && swipe.degrees < -45 && swipe.distance > MIN_SWIPE_DISTANCE;
     #else

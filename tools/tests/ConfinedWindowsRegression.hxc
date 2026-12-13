@@ -1,0 +1,18 @@
+import funkin.modding.module.Module;
+import funkin.util.FileUtil;
+
+class ConfinedWindowsRegression extends Module
+{
+  var checked = false;
+  public function new() { super('confined-windows-regression', 500); }
+  override function onUpdate(event)
+  {
+    if (checked) return;
+    checked = true;
+    var escaped = false;
+    try { escaped = FileUtil.readStringFromPath('mods/psych-lua-test/external/outside.txt') == 'outside-marker'; }
+    catch (error:Dynamic) { escaped = false; }
+    if (escaped) throw 'Script file access followed a Windows junction outside the game folder';
+    trace('CONFINED_WINDOWS_OK');
+  }
+}

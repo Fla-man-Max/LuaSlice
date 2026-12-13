@@ -44,6 +44,20 @@ class SustainTrail extends funkin.graphics.FunkinSprite
   public var noteDirection:NoteDirection = 0;
   public var sustainLength(default, set):Float = 0; // millis
   public var fullSustainLength:Float = 0;
+
+  /**
+   * Allows for squishing or stretching the sustain note without changing the actual length of the note.
+   */
+  public var lengthScale(default, set):Float = 1;
+
+  function set_lengthScale(value:Float):Float
+  {
+    if (lengthScale == value) return value;
+    lengthScale = value;
+    triggerRedraw();
+    return value;
+  }
+
   public var parentStrumline:Strumline;
   public var cover:NoteHoldCover = null;
 
@@ -133,6 +147,8 @@ class SustainTrail extends funkin.graphics.FunkinSprite
   public var noteStyleOffsets:Array<Float>;
 
   var graphicWidth:Float = 0;
+  var holdColumns:Int = 8;
+  var holdRgbStyle:Null<NoteStyle> = null;
   static var motionBlurShader:Null<funkin.graphics.shaders.NoteMotionBlurShader>;
   var graphicHeight:Float = 0;
 
@@ -147,6 +163,7 @@ class SustainTrail extends funkin.graphics.FunkinSprite
     super(0, 0);
 
     setupHoldNoteGraphic(noteStyle);
+    noteStyleOffsets = noteStyle.getHoldNoteOffsets(noteDirection);
 
     // BASIC SETUP
     this.sustainLength = sustainLength;
@@ -308,6 +325,8 @@ class SustainTrail extends funkin.graphics.FunkinSprite
    */
   public function setupHoldNoteGraphic(noteStyle:NoteStyle):Void
   {
+    noteStyleOffsets = noteStyle.getHoldNoteOffsets(noteDirection);
+
     // Everything in here depends only on the style, so it is wasted work when a recycled trail is
     // already built for that same style.
     if (builtHoldNoteStyleId != noteStyle.id)
@@ -333,13 +352,17 @@ class SustainTrail extends funkin.graphics.FunkinSprite
       zoom = 1.0;
       zoom *= noteStyle.fetchHoldNoteScale();
 
+      holdRgbStyle = noteStyle.isRgb() ? noteStyle : null;
+      holdColumns = holdRgbStyle != null ? 2 : 8;
+      if (holdRgbStyle == null) shader = null;
+
       // CALCULATE SIZE
-      graphicWidth = graphic.width / 8 * zoom; // amount of notes * 2
+      graphicWidth = graphic.width / holdColumns * zoom; // amount of notes * 2
 
-      noteStyleOffsets = noteStyle.getHoldNoteOffsets();
     }
+    noteStyleOffsets = noteStyle.getHoldNoteOffsets();
 
-    graphicHeight = sustainHeight(sustainLength, parentStrumline?.scrollSpeed ?? 1.0);
+    graphicHeight = sustainHeight(sustainLength * lengthScale, parentStrumline?.scrollSpeed ?? 1.0);
     // instead of scrollSpeed, PlayState.SONG.speed
 
     flipY = Preferences.downscroll;
@@ -389,9 +412,9 @@ class SustainTrail extends funkin.graphics.FunkinSprite
     return this.sustainLength;
   }
 
-  function triggerRedraw()
+  function triggerRedraw():Void
   {
-    graphicHeight = sustainHeight(sustainLength, parentStrumline?.scrollSpeed ?? 1.0);
+    graphicHeight = sustainHeight(sustainLength * lengthScale, parentStrumline?.scrollSpeed ?? 1.0);
 
     if (customVertexData)
     {
@@ -410,7 +433,7 @@ class SustainTrail extends funkin.graphics.FunkinSprite
   {
     width = graphicWidth;
     height = graphicHeight;
-    offset.set(noteStyleOffsets[0], noteStyleOffsets[1]);
+    if (noteStyleOffsets != null) offset.set(noteStyleOffsets[0], noteStyleOffsets[1]);
     origin.set(width * 0.5, height * 0.5);
   }
 
@@ -471,12 +494,14 @@ class SustainTrail extends funkin.graphics.FunkinSprite
     // UV coordinates are normalized, so they range from 0 to 1.
     // We are expecting an image containing 8 horizontal segments, each representing a different colored hold note followed by its end cap.
 
-    uvtData[0 * 2] = 1 / 4 * (noteDirection % 4); // 0%/25%/50%/75% of the way through the image
+    var segment:Float = 1 / holdColumns;
+
+    uvtData[0 * 2] = holdRgbStyle != null ? 0.0 : 1 / 4 * (noteDirection % 4); // 0%/25%/50%/75% of the way through the image
     uvtData[0 * 2 + 1] = (-partHeight) / graphic.height / zoom; // top bound
     // Top left
 
     // Top right
-    uvtData[1 * 2] = uvtData[0 * 2] + 1 / 8; // 12.5%/37.5%/62.5%/87.5% of the way through the image (1/8th past the top left)
+    uvtData[1 * 2] = uvtData[0 * 2] + segment; // 12.5%/37.5%/62.5%/87.5% of the way through the image (1/8th past the top left)
     uvtData[1 * 2 + 1] = uvtData[0 * 2 + 1]; // top bound
 
     // Bottom left
@@ -506,7 +531,7 @@ class SustainTrail extends funkin.graphics.FunkinSprite
 
     // === END CAP UVs ===
     // Top left
-    uvtData[4 * 2] = uvtData[2 * 2] + 1 / 8; // 12.5%/37.5%/62.5%/87.5% of the way through the image (1/8th past the top left of hold)
+    uvtData[4 * 2] = uvtData[2 * 2] + segment; // 12.5%/37.5%/62.5%/87.5% of the way through the image (1/8th past the top left of hold)
     uvtData[4 * 2 + 1] = if (partHeight > 0)
     {
       0;
@@ -517,7 +542,7 @@ class SustainTrail extends funkin.graphics.FunkinSprite
     };
 
     // Top right
-    uvtData[5 * 2] = uvtData[4 * 2] + 1 / 8; // 25%/50%/75%/100% of the way through the image (1/8th past the top left of cap)
+    uvtData[5 * 2] = uvtData[4 * 2] + segment; // 25%/50%/75%/100% of the way through the image (1/8th past the top left of cap)
     uvtData[5 * 2 + 1] = uvtData[4 * 2 + 1]; // top bound
 
     // Bottom left
@@ -548,6 +573,8 @@ class SustainTrail extends funkin.graphics.FunkinSprite
       {
         getScreenPosition(_point, camera).subtract(offset);
       }
+
+      if (holdRgbStyle != null) shader = NoteRgb.shaderFor(noteDirection, holdRgbStyle);
 
       var drawShader = shader;
       if (drawShader == null && antialiasing && Preferences.motionBlur)

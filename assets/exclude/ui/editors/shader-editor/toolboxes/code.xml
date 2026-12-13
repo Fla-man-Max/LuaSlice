@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<collapsible-dialog title="Shader Code" width="520" height="540">
+	<vbox width="100%" height="100%" style="spacing:8px;">
+		<tabview id="codeTabs" width="100%" height="100%">
+			<box text="Fragment (.frag)" width="100%" height="100%">
+				<textarea id="fragText" width="100%" height="100%" />
+			</box>
+			<box text="Vertex (.vert)" width="100%" height="100%">
+				<textarea id="vertText" width="100%" height="100%" />
+			</box>
+		</tabview>
+		<section-header text="Diagnostics" />
+		<textarea id="diagnostics" width="100%" height="120" />
+	</vbox>
+</collapsible-dialog>

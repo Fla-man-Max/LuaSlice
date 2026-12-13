@@ -32,6 +32,13 @@ class ChartEditorNotePreview extends FlxSprite
 
   var previewHeight:Int;
 
+  public var flipped:Bool = false;
+
+  /**
+   * How many pixels of the song are in the countdown area.
+   */
+  public var countdownPixels:Float = 0;
+
   public function new(height:Int)
   {
     super(0, 0);
@@ -54,7 +61,7 @@ class ChartEditorNotePreview extends FlxSprite
    */
   function buildBackground():Void
   {
-    makeGraphic(WIDTH, previewHeight, BG_COLOR);
+    makeGraphic(WIDTH, previewHeight, BG_COLOR, true);
   }
 
   /**
@@ -196,7 +203,7 @@ class ChartEditorNotePreview extends FlxSprite
 
     var strumTimeInPixels:Int = Std.int(ChartEditorTimeScale.msToPixels(strumTimeInMs));
 
-    var noteY:Float = FlxMath.remapToRange(strumTimeInPixels, 0, songLengthInPixels, 0, previewHeight);
+    var noteY:Float = FlxMath.remapToRange(strumTimeInPixels, -countdownPixels, songLengthInPixels, 0, previewHeight);
     drawRect(noteX, noteY, NOTE_WIDTH, noteHeight, color);
   }
 

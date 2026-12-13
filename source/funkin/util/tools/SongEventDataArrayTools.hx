@@ -22,7 +22,6 @@ class SongEventDataArrayTools
   {
     // I would have made this use a generic/predicate, but that would have made it slower!
 
-    // Thank you Github Copilot for suggesting a binary search!
     var lowIndex:Int = 0;
     var highIndex:Int = input.length - 1;
     var midIndex:Int;

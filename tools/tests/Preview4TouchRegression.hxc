@@ -13,6 +13,7 @@ import funkin.modding.events.ScriptEventType;
 import funkin.modding.IScriptedClass;
 import funkin.play.stage.StageProp;
 import funkin.data.character.CharacterRegistry;
+import funkin.data.dialogue.ConversationRegistry;
 import funkin.save.Save;
 import luaslice.lua.LuaScriptManager;
 
@@ -33,6 +34,9 @@ class Preview4TouchRegression extends Module
       if (characters.getScriptedEntryClassName('pico-dark') != 'PicoDarkCharacter'
         || characters.getScriptedEntryClassName('nene-christmas') != 'NeneChristmasCharacter')
         throw 'Scripted character inheritance did not survive startup';
+      for (conversationId in ConversationRegistry.instance.listBaseGameEntryIds())
+        if (!ConversationRegistry.instance.hasEntry(conversationId))
+          throw 'Conversation registry lost a base-game entry: ' + conversationId;
 
       var list = new MenuTypedList();
       list.selectItem(0);

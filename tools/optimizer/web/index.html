@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="optimizer-token" content="__TOKEN__">
+  <title>LuaSlice Optimizer</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>LuaSlice Optimizer</h1>
+    <nav id="tabs">
+      <button data-tab="size" class="active">Size</button>
+      <button data-tab="review">Review conversions</button>
+      <button data-tab="performance">Performance</button>
+      <button data-tab="memory">Memory</button>
+    </nav>
+    <button id="reload" title="Read the reports again">Reload</button>
+  </header>
+  <p id="message" role="status"></p>
+  <main>
+    <section id="size"></section>
+    <section id="review" hidden></section>
+    <section id="performance" hidden></section>
+    <section id="memory" hidden></section>
+  </main>
+  <script src="/charts.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

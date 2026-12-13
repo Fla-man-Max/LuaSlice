@@ -1,0 +1,4 @@
+function onCreate() {
+    createGlobalCallback('callbackCleanupProbe', function() return 42);
+    createGlobalCallback('getHealth', function() return 124);
+}

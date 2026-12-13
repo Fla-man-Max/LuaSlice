@@ -12,3 +12,23 @@
 .upload-bg-hover {
   background-color: #444444;
 }
+
+.button:active, .menubar-button:active, .checkbox-value:active, .optionbox-value:active, .item-picker:active, .scrollview:active {
+  border-color: $normal-border-color;
+}
+
+.button:active:hover, .menubar-button:active:hover, .checkbox-value:active:hover, .optionbox-value:active:hover {
+  border-color: $hover-border-color;
+}
+
+.button, .dropdown, .textfield, .textarea, .number-stepper, .item-picker, .menu, .tooltip, .checkbox-value, .tabbar-button {
+  border-radius: 6px;
+}
+
+.frame {
+  border-radius: 4px;
+}
+
+.checkbox .checkbox-value, .optionbox .optionbox-value, .stepper-button, .stepper-inc, .stepper-deinc, .number-stepper .stepper-inc, .number-stepper .stepper-deinc, .tabbar-button, .tabbar-button-selected, .tabbar .tabbar-button, .menuitem, .menubar-button {
+  border-radius: 6px;
+}

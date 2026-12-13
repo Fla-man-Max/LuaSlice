@@ -4,6 +4,7 @@ class LuaHookCatalog
 {
   public static final ALL:Array<String> = [
     'onCreate',
+    'onCreatePost',
     'onReload',
     'onUpdate',
     'onStepHit',
@@ -25,6 +26,10 @@ class LuaHookCatalog
     'onPause',
     'onResume',
     'onGameOver',
+    'onOnlineConnect',
+    'onOnlineDisconnect',
+    'onOpponentScore',
+    'onOnlineMatchEnd',
     'onNoteIncoming',
     'onNoteHit',
     'onNoteMiss',

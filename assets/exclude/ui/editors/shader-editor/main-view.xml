@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vbox width="100%" height="100%">
+	<menubar id="menubar" width="100%">
+		<menu text="File" id="menuFile">
+			<menu-item id="menuSavePreset" text="Save Preset..." />
+			<menu-item id="menuLoadPreset" text="Load Preset..." />
+			<menu-item id="menuExport" text="Export For Mod (ZIP)..." shortcutText="Ctrl+S" />
+			<menu-separator />
+			<menu-item id="menuExit" text="Exit" />
+		</menu>
+		<menu text="Shader" id="menuShader">
+			<menu-item id="menuReset" text="Reset Values" />
+			<menu-separator />
+			<menu-checkbox width="100%" id="menuShowCode" text="Edit Code (Advanced)" />
+		</menu>
+	</menubar>
+	<hbox width="100%" height="100%">
+		<frame text="Effects" width="260" height="100%">
+			<vbox width="100%" height="100%" style="spacing:6px;">
+				<scrollview width="100%" height="100%" contentWidth="100%">
+					<vbox id="effectList" width="100%" style="spacing:4px;" />
+				</scrollview>
+				<section-header text="Game Shaders" />
+				<dropdown id="shaderPicker" width="100%" searchable="true" />
+				<button id="loadShader" text="Open Game Shader" width="100%" />
+			</vbox>
+		</frame>
+		<vbox width="100%" height="100%">
+			<box id="previewArea" width="100%" height="100%" />
+			<box id="curveArea" width="0" height="0" hidden="true" />
+		</vbox>
+		<frame text="Properties" width="340" height="100%">
+			<scrollview width="100%" height="100%" contentWidth="100%">
+				<vbox width="100%" style="spacing:6px;">
+					<section-header text="1. Preview Scene" />
+					<label text="Pick a stage and characters to test the effect on, then press Load Scene." width="100%" wordWrap="true" />
+					<label text="Stage" />
+					<dropdown id="stageDrop" width="100%" searchable="true" />
+					<label text="Boyfriend" />
+					<dropdown id="bfDrop" width="100%" searchable="true" />
+					<label text="Opponent" />
+					<dropdown id="dadDrop" width="100%" searchable="true" />
+					<label text="Girlfriend" />
+					<dropdown id="gfDrop" width="100%" searchable="true" />
+					<button id="loadScene" text="Load Scene" width="100%" />
+					<section-header text="2. Put The Effect On" />
+					<label text="Choose which part of the scene gets the effect." width="100%" wordWrap="true" />
+					<dropdown id="targetDrop" width="100%" />
+					<section-header text="3. Settings" />
+					<vbox id="uniformBox" width="100%" style="spacing:4px;" />
+					<button id="resetValues" text="Reset Settings" width="100%" />
+					<section-header text="4. Camera" />
+					<hbox width="100%">
+						<button id="focusBf" text="Boyfriend" />
+						<button id="focusDad" text="Opponent" />
+						<button id="focusGf" text="Girlfriend" />
+					</hbox>
+					<hbox width="100%">
+						<button id="zoomInButton" text="Zoom In" />
+						<button id="zoomOutButton" text="Zoom Out" />
+						<button id="focusStage" text="Whole Stage" />
+					</hbox>
+					<label text="PC: drag the preview to move, mouse wheel to zoom. Phone: drag with one finger, pinch with two to zoom." width="100%" wordWrap="true" />
+					<section-header text="Timing" hidden="true" />
+					<hbox width="100%" hidden="true">
+						<checkbox id="playingCheck" text="Playing" selected="true" />
+						<checkbox id="loopCheck" text="Loop" selected="true" />
+						<button id="restartButton" text="Restart" />
+					</hbox>
+					<hbox width="100%" hidden="true">
+						<label text="BPM" verticalAlign="center" />
+						<number-stepper id="bpmStepper" pos="120" min="20" max="400" step="1" precision="0" />
+						<label text="Beats" verticalAlign="center" />
+						<number-stepper id="beatsStepper" pos="8" min="1" max="256" step="1" precision="0" />
+					</hbox>
+					<section-header text="Animate A Setting" hidden="true" />
+					<dropdown id="curveTarget" width="100%" hidden="true" />
+					<label id="curveHint" hidden="true" text="Click the curve to add a point. Drag points. Right-click a point to delete it." />
+					<button id="clearCurve" text="Clear Curve" width="100%" hidden="true" />
+					<section-header text="Export" />
+					<textfield id="shaderName" placeholder="Name" width="100%" />
+					<button id="exportButton" text="Export For Mod" width="100%" />
+				</vbox>
+			</scrollview>
+		</frame>
+	</hbox>
+	<box id="bottomBar" width="100%" height="48" styleName="bottomBar" verticalAlign="bottom">
+		<style>
+			.bottomBar {
+				background-color: $solid-background-color;
+				padding: 8px;
+			}
+		</style>
+		<label id="status" text="" styleName="infoText" verticalAlign="center" />
+	</box>
+</vbox>

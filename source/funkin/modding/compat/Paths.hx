@@ -10,6 +10,7 @@ import openfl.utils.AssetType as OpenFLAssetType;
 @:nullSafety
 class Paths
 {
+  static final GUESSED_PATHS:Map<String, String> = [];
   /**
    * A static map of known previous paths for certain assets, or paths older mods may try to access files at.
    * Used for maintaining backwards compatibility by redirecting file queries.
@@ -425,9 +426,9 @@ class Paths
     'assets/data/ui/stage-editor/components/menubar.xml' => 'assets/ui/editors/stage-editor/components/menubar.xml',
     'assets/data/ui/stage-editor/stage-editor-view.xml' => 'assets/ui/editors/stage-editor/stage-editor-view.xml',
     'assets/digital_numbers.png' => 'assets/ui/freeplay/styles/bf/digital-numbers.png',
-    'assets/digital_numbers.xml' => 'assets/ui/freeplay/styles/bf/digital-numbers.png',
+    'assets/digital_numbers.xml' => 'assets/ui/freeplay/styles/bf/digital-numbers.xml',
     'assets/digital_numbers_pico.png' => 'assets/ui/freeplay/styles/pico/digital-numbers.png',
-    'assets/digital_numbers_pico.xml' => 'assets/ui/freeplay/styles/pico/digital-numbers.png',
+    'assets/digital_numbers_pico.xml' => 'assets/ui/freeplay/styles/pico/digital-numbers.xml',
     'assets/doorKick1.ogg' => 'assets/gameplay/stages/sserafim/sounds/door-kick-1.ogg',
     'assets/doorKick2.ogg' => 'assets/gameplay/stages/sserafim/sounds/door-kick-2.ogg',
     'assets/dust/dustBack.png' => 'assets/gameplay/stages/sserafim/dust/dust-back.png',
@@ -3522,6 +3523,11 @@ class Paths
 
     // Filter out stuff like double slashes or backslashes.
     filePath = haxe.io.Path.normalize(filePath);
+    if (useCompatibility)
+    {
+      final canonical = PATHS.get(filePath) ?? ('assets/' + luaslice.modding.LegacyRegistryPaths.canonical(filePath.substr('assets/'.length)));
+      if (canonical != filePath && funkin.assets.Assets.exists(canonical)) filePath = canonical;
+    }
     var excludeFilePath:String = filePath.replace('assets/', 'assets/exclude/');
 
     // If the path just exists, return it. This is the most common case.
@@ -3546,6 +3552,13 @@ class Paths
       trace(' WARNING '.warning() + ' Converting legacy asset path $filePath to ${PATHS[filePath]}');
       #end
       return compatPath;
+    }
+
+    final guessedPath = GUESSED_PATHS.get(filePath);
+    if (guessedPath != null)
+    {
+      if (funkin.assets.Assets.exists(guessedPath)) return guessedPath;
+      GUESSED_PATHS.remove(filePath);
     }
 
     // Somehow if the file path starts with `assets/assets/`...
@@ -3574,6 +3587,16 @@ class Paths
       // funkin.util.DebugUtil.printCallStack();
     }
     return filePath;
+  }
+
+  public static function legacyAssetPaths():Map<String, String>
+  {
+    return PATHS.copy();
+  }
+
+  public static function clearGuessedPaths():Void
+  {
+    GUESSED_PATHS.clear();
   }
 
   /**
@@ -3790,7 +3813,7 @@ class Paths
       // trace(' WARNING '.warning() + ' Converting legacy asset path $filePath to $result')
 
       // Successfully found a redirect that exists
-      PATHS[filePath] = result;
+      GUESSED_PATHS[filePath] = result;
       return result;
     }
 

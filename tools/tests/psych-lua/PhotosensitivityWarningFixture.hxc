@@ -1,10 +1,21 @@
 import funkin.modding.module.Module;
+import funkin.data.song.SongRegistry;
 
 class PhotosensitivityWarningFixture extends Module
 {
+  var createCount = 0;
   public function new()
   {
     super('photosensitivity-warning-fixture');
     trace('[MOD_WARNING_FIXTURE] INITIALIZED');
+  }
+
+  override function onCreate(event)
+  {
+    super.onCreate(event);
+    createCount++;
+    if (createCount != 1) throw 'Warning continuation created the module twice';
+    if (!SongRegistry.instance.hasEntry('warning-probe')) throw 'Warning continuation did not rebuild mod song entries';
+    trace('[MOD_WARNING_FIXTURE] CREATE_READY');
   }
 }

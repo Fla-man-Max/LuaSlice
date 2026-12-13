@@ -37,7 +37,13 @@ class ReloadAssetsDebugPlugin extends FlxBasic
       if (FlxG.keys.justPressed.F5)
       #end
       {
-        reload();
+        var mode:String = Preferences.hotReloadMode;
+        if (FlxG.keys.pressed.SHIFT || mode == 'ask') funkin.ui.transition.preload.hotreload.HotReloadMenu.open();
+        else
+        {
+          funkin.ui.transition.preload.hotreload.ModReloader.mode = mode;
+          if (!requestReload(FlxG.keys.pressed.CONTROL)) funkin.ui.transition.preload.hotreload.ModReloader.mode = 'all';
+        }
       }
 
       #if html5
@@ -51,13 +57,37 @@ class ReloadAssetsDebugPlugin extends FlxBasic
     }
   }
 
-  @:noCompletion
-  function reload():Void
+  /**
+   * Shared entry point for F5 and touch-accessible menus. Reuse each state's
+   * hot-reload snapshot (including unsaved Chart Editor data) instead of resetting it.
+   * Returns false when another reload or an isolated mod-debug session owns the game.
+   */
+  public static function requestReload(scriptOnly:Bool = false):Bool
   {
-    if (hotReloadInProgress || luaslice.debug.ModDebugSession.current != null) return;
+    var plugin = FlxG.plugins.get(ReloadAssetsDebugPlugin);
+    if (plugin == null || !plugin.active || hotReloadInProgress
+      || funkin.ui.transition.preload.hotreload.ModReloader.isReloading
+      || luaslice.debug.ModDebugSession.current != null) return false;
+
+    var previousSkipTransition = FlxTransitionableState.skipNextTransIn;
     hotReloadInProgress = true;
     FlxTransitionableState.skipNextTransIn = true;
+    try
+    {
+      plugin.reload(scriptOnly);
+    }
+    catch (error:Dynamic)
+    {
+      hotReloadInProgress = false;
+      FlxTransitionableState.skipNextTransIn = previousSkipTransition;
+      throw error;
+    }
+    return true;
+  }
 
+  @:noCompletion
+  function reload(scriptOnly:Bool = false):Void
+  {
     var state:Dynamic = cast FlxG.state;
     var isScripted:Bool = state._asc != null;
 
@@ -79,15 +109,17 @@ class ReloadAssetsDebugPlugin extends FlxBasic
       else
       {
         var newState:Null<FlxState> = null;
+        var isState = Std.isOfType(state, FlxState);
+        var isSubState = Std.isOfType(state, FlxSubState);
 
         // Just load the scripted FlxState instead.
         var scriptedNextState:NextState = () ->
         {
-          if (Std.isOfType(state, FlxState))
+          if (isState)
           {
             newState = FlxState.scriptInit(path, ...constructorArgs);
           }
-          else if (Std.isOfType(state, FlxSubState))
+          else if (isSubState)
           {
             newState = FlxSubState.scriptInit(path, ...constructorArgs);
           }
@@ -99,6 +131,7 @@ class ReloadAssetsDebugPlugin extends FlxBasic
           targetState: scriptedNextState
         }
       }
+      hotReloadParams.scriptOnly = scriptOnly;
       // Directly switch to HotReloadState; we don't need Transition since HotReloadState handles asset loading.
       FlxG.switchState(() -> new HotReloadState(hotReloadParams));
     }
@@ -118,6 +151,7 @@ class ReloadAssetsDebugPlugin extends FlxBasic
             return newState;
           }
         };
+        hotReloadParams.scriptOnly = scriptOnly;
         // Directly switch to HotReloadState; we don't need Transition since HotReloadState handles asset loading.
         FlxG.switchState(() -> new HotReloadState(hotReloadParams));
         return;
@@ -134,6 +168,7 @@ class ReloadAssetsDebugPlugin extends FlxBasic
         // Fetch the custom hot reload params for this state.
         hotReloadParams = state.getHotReloadParams();
       }
+      hotReloadParams.scriptOnly = scriptOnly;
       // Directly switch to HotReloadState; we don't need Transition since HotReloadState handles asset loading.
       FlxG.switchState(() -> new HotReloadState(hotReloadParams));
     }

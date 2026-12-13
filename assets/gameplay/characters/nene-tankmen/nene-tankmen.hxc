@@ -1,8 +1,9 @@
 import funkin.graphics.FunkinSprite;
 import funkin.graphics.shaders.AdjustColorShader;
+import funkin.play.character.NeneBaseCharacter;
 import funkin.assets.Paths as NewPaths;
 
-class NeneTankmenCharacter extends funkin.play.character.NeneBaseCharacter
+class NeneTankmenCharacter extends NeneBaseCharacter
 {
   public function new()
   {

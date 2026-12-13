@@ -10,6 +10,13 @@ class NoteSplash extends funkin.graphics.FunkinSprite
   public var splashFramerate:Int = 24;
   public var splashFramerateVariance:Int = 2;
 
+  var rgbStyle:Null<NoteStyle> = null;
+
+  /**
+   * The lane of the last splash played.
+   */
+  public var noteDirection(default, null):NoteDirection = 0;
+
   public function new(noteStyle:NoteStyle)
   {
     super(0, 0);
@@ -30,6 +37,8 @@ class NoteSplash extends funkin.graphics.FunkinSprite
       _variantCounts = [-1, -1, -1, -1];
     }
 
+    rgbStyle = noteStyle.isRgb() ? noteStyle : null;
+
     if (this.animation.getAnimationList().length < 8)
     {
       trace('WARNING: NoteSplash failed to initialize all animations.');
@@ -48,9 +57,13 @@ class NoteSplash extends funkin.graphics.FunkinSprite
       variant = FlxG.random.int(0, getVariantCount(direction) - 1);
     }
 
+    noteDirection = direction;
+
     // splashUP0, splashUP1, splashRIGHT0, etc.
     // the animations are processed via `NoteStyle.fetchSplashAnimationData()` in this format
     this.playAnimation('splash${direction.nameUpper}${variant}');
+
+    if (rgbStyle != null) this.shader = NoteRgb.shaderFor(direction, rgbStyle);
 
     if (animation.curAnim == null) return;
 

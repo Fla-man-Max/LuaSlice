@@ -36,7 +36,6 @@ class ChartEditorBaseDialog extends Dialog
 
   private override function onReady():Void
   {
-    _overlay.opacity = 0;
     fadeInDialogOverlay();
   }
 
@@ -81,12 +80,9 @@ class ChartEditorBaseDialog extends Dialog
       return;
     }
 
-    if (_overlay == null)
-    {
-      trace(' WARNING '.warning() + ' Dialog overlay is null, skipping overlay fade...');
-      return;
-    }
+    if (_overlay == null) return;
 
+    _overlay.opacity = 0;
     fadeInComponent(_overlay, 0.5);
   }
 

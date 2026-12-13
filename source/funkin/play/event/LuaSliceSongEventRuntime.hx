@@ -442,10 +442,8 @@ class LuaSliceSongEventRuntime
         }
         return;
       }
-      final originalComplete = conversation.completeCallback;
-      conversation.completeCallback = function()
+      conversation.onCutsceneEnded.addOnce(function()
       {
-        if (originalComplete != null) originalComplete();
         if (destroyed || PlayState.instance != state) return;
         if (!keepHud) state.camHUD.visible = oldHudVisible;
         if (pauseGameplay)
@@ -461,7 +459,7 @@ class LuaSliceSongEventRuntime
         dialogueOriginalHudVisible = null;
         dialoguePausedGameplay = false;
         preloaded.remove('dialogue:${id}');
-      };
+      });
     };
 
     if (music != null && fadeOut > 0)
@@ -951,20 +949,7 @@ class LuaSliceSongEventRuntime
     dialogueOriginalHudVisible = null;
     dialoguePausedGameplay = false;
 
-    if (state.currentConversation != null)
-    {
-      final conversation = state.currentConversation;
-      final event = ScriptEvent.get(DESTROY, false);
-      ScriptEventDispatcher.callEvent(conversation, event);
-      event.finish();
-      if (state.currentConversation == conversation)
-      {
-        conversation.kill();
-        state.remove(conversation);
-        state.currentConversation = null;
-        state.isInCutscene = false;
-      }
-    }
+    if (state.currentConversation != null) state.cutscenePlayer.skipCutscene();
 
     state.camGame?.stopFX();
     state.camHUD?.stopFX();

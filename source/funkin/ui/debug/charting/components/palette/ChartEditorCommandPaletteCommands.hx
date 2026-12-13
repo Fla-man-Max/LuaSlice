@@ -184,12 +184,10 @@ class ChartEditorCommandPaletteCommands
     }),
     command('Playtest Song', 'Start a playtest from the chart.', 'Enter', (palette) ->
     {
-      ChartEditorToolboxHandler.hideAllToolboxes(palette.chartEditorState);
       palette.chartEditorState.testSongInPlayState(false);
     }),
     command('Playtest Song (Minimal Mode)', 'Start a minimal-mode playtest from the chart.', 'Shift+Enter', (palette) ->
     {
-      ChartEditorToolboxHandler.hideAllToolboxes(palette.chartEditorState);
       palette.chartEditorState.testSongInPlayState(true);
     }),
     #if FEATURE_CAMERA_EDITOR
@@ -245,7 +243,7 @@ class ChartEditorCommandPaletteCommands
     if (!snapped) return targetMs;
 
     var targetStep:Float = Conductor.instance.getTimeInSteps(targetMs);
-    var targetSnappedStep:Float = Math.floor(targetStep / state.noteSnapRatio) * state.noteSnapRatio;
+    var targetSnappedStep:Float = Math.round(targetStep / state.noteSnapRatio) * state.noteSnapRatio;
     return Conductor.instance.getStepTimeInMs(targetSnappedStep);
   }
 

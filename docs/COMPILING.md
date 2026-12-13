@@ -37,6 +37,12 @@
 9. Run `haxelib run lime setup` to set up Lime.
 10. `lime test <PLATFORM>` to build and launch the game for your platform (for example, `lime test windows`).
 
+## Quick start on Windows (the .bat files)
+
+- Double-click `Setup LuaSlice.bat` the first time. It asks which platforms you want to build (Windows, Android, Linux or all three), installs the tools they need, and then asks what you want to build now.
+- Double-click `Build LuaSlice.bat` for every build after that. It asks what to build (Windows, Android or Linux) and whether you want Release or Debug.
+- Both files only start `tools/Build.ps1`, so its options work with them too, for example `Build LuaSlice.bat -Target windows -Configuration release -Timestamps`.
+
 ## Build Flags
 
 There are several useful build flags you can add to a build to affect how it works. A full list can be found in `project.hxp`, but here's information on some of them:
@@ -52,11 +58,33 @@ There are several useful build flags you can add to a build to affect how it wor
 - `-DFEATURE_SCREENSHOTS` or `-DNO_FEATURE_SCREENSHOTS` to forcibly enable or disable the screenshots feature.
 - `-DFEATURE_CHART_EDITOR` or `-DNO_FEATURE_CHART_EDITOR` to forcibly enable or disable the chart editor in the Debug menu.
 - `-DFEATURE_STAGE_EDITOR` to forcibly enable the experimental stage editor.
-- `-DFEATURE_GHOST_TAPPING` to forcibly enable an experimental gameplay change to the anti-mash system.
+- `-DFEATURE_GHOST_TAPPING` to make the Ghost Tapping option in Options > Gameplay start on Smart instead of Off. Players can still change it in the menu.
+- `-DKEEP_ASSETS` to keep the exported assets folder between builds. Lime then copies only the files that changed, which makes rebuilds faster and avoids a half-deleted assets folder when a build is stopped. Without it, the assets folder is deleted and copied again on every build.
+
+## Windows build tool (`tools/Build.ps1`)
+
+`tools/Build.ps1` runs the Windows and Android builds. Besides `-Target` and `-Configuration` it has these options:
+
+- `-Defines NAME1,NAME2` adds `-DNAME1 -DNAME2` to the build, for example `-Defines NO_FEATURE_MOBILE_ADVERTISEMENTS`.
+- `-Timestamps` writes the seconds since the build started in front of every line, to see which step is slow.
+- `-CleanAssets` deletes the exported assets first, like a normal Lime build. Windows test builds pass `-DKEEP_ASSETS`. `-Share` and Android builds never do, so every asset is copied fresh: Lime only copies a kept file when the source looks newer, and a file copied in Windows keeps its old date.
+- Windows builds read their assets from the `assets` folder in the project root instead of the exported copy, by default. After that, changes to art, JSON, XML and Lua only need a restart of the game, with no build. It passes `-DREDIRECT_ASSETS_FOLDER -DKEEP_MODS_FOLDER`; the second flag keeps the `mods` folder next to the exe instead of moving it to `example_mods`.
+    - Run the game from its export folder (`export/release/windows/bin`), because the path to `assets` is relative to the exe.
+    - That build does not work on another computer. To zip and share a Windows build, add `-Share`: it makes a normal build with its own copy of the assets.
+    - Switching the option on or off recompiles a few files, so the first build after the switch is slower than usual.
+- `-Check` (Windows) only looks for Haxe errors, such as typos, wrong types and null safety. It makes no new game, and is much faster than a build because it skips generating, compiling and linking the C++. On a 4-core i7-3770 it took 52 to 70 seconds, against 3.5 to 7 minutes for a build after a code change. For example: `powershell -File tools/Build.ps1 -Check`.
+    - It uses the settings of the last build of the same configuration (release unless `-Configuration debug`), so make one build first, and build again after changing `project.hxp` or the build options.
+- A build always prints `Finished in N seconds.` at the end.
+
+Android builds read `KEYSTORE_PATH`, `KEYSTORE_ALIAS` and `KEYSTORE_PASSWORD` from a `.env` file in the project root. Ads and in-app purchases are only turned on when that file also has `ADMOB_APP_ID`, so a `.env` with only the signing key is enough for a test build. The `.env` file and `.keystore` files are ignored by git.
 
 # Troubleshooting
 
 If you experience any issues during the compilation process, DO NOT open an issue on GitHub. Instead, check the [Troubleshooting Guide](TROUBLESHOOTING.md) for steps on how to resolve common problems.
+
+## iOS
+
+iOS needs a Mac, so it is built on GitHub: open the repository's **Actions** tab, pick **iOS build** and press **Run workflow**. When it is done, download `LuaSlice-iOS-unsigned` from the run's Artifacts. The file is not signed; players sign it themselves every 7 days, see [IOS.md](IOS.md). On a private repository macOS runs use your GitHub Actions minutes ten times faster than Linux runs.
 
 ## Linux on Windows
 
@@ -68,7 +96,7 @@ On Ubuntu 24.04, install the native build and runtime dependencies:
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y build-essential cmake ninja-build pkg-config libgc1 libpcre3 libpcre2-8-0 \
+sudo apt-get install -y build-essential cmake ninja-build pkg-config libgc1 libpcre2-8-0 \
   libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev libgl1-mesa-dev \
   libxss-dev libxv-dev libxxf86vm-dev libdrm-dev libwayland-dev libxkbcommon-dev \
   libpipewire-0.3-dev libdecor-0-dev libibus-1.0-dev \
@@ -99,3 +127,5 @@ The workflow installs Haxe 4.3.7 and Neko 2.4.1, installs the pinned project lib
 Artifacts are `LuaSlice-linux-x64.tar.gz`, `LuaSlice-ios-simulator.zip` and `LuaSlice-ios-unsigned.ipa`. The simulator ZIP cannot be installed on an iPhone. The unsigned IPA still needs signing before installation and is not an App Store release. See [COMPILING_MOBILE.md](COMPILING_MOBILE.md) for iOS signing setup.
 
 The template has not been run on GitHub yet. The Linux release was tested locally under WSL2, but the cloud jobs remain unverified. iOS configuration and workflow syntax checks do not confirm that an iOS app compiles or runs.
+
+After a successful Windows build the script also tidies the files in `bin/manifest`. Each `.json` is spread over several lines (one field per line) and the script checks that the spread out copy has the same values before it writes it. The `assets` field is one encoded string, so it stays on one line. Next to each `.json` it writes a readable list, `default.assets.txt`, `libvlc.assets.txt` and so on, with one line per asset (size in bytes, type, path), sorted by path. The game ignores the `.txt` lists. It takes about a second.
