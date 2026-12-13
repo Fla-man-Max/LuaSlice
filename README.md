@@ -34,6 +34,10 @@ Psych Engine got so many people into modding because it was easy. I want LuaSlic
 
 ### Editors
 
+The editors are not AI made. This is how I make them and how I will keep making new ones: tabs on top, editor panels on the left and right, and the preview in the middle.
+
+![Editor layout](docs/images/editorlayout.png)
+
 | | |
 | --- | --- |
 | ![HUD Editor](docs/images/hudeditor.png) | ![Dialogue Editor](docs/images/dialogueeditor.png) |
