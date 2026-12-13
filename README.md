@@ -5,7 +5,7 @@
 LuaSlice is a Friday Night Funkin' engine made from the official V-Slice source (the code the real game uses now), with Lua scripting and the Psych Engine Lua API added on top.
 I made it for people who want to start modding FNF but don't know where to begin. You can make a mod with Lua, Haxe, Psych scripts or just JSON files.
 
-![Title screen](docs/screenshots/titlemenu.png)
+![Title screen](docs/images/titlemenu.png)
 
 ## The idea
 
@@ -28,19 +28,19 @@ Psych Engine got so many people into modding because it was easy. I want LuaSlic
 
 | | |
 | --- | --- |
-| ![Main menu](docs/screenshots/mainmenu.png) | ![Story mode](docs/screenshots/storymode.png) |
-| ![Options](docs/screenshots/options.png) | ![Online menu](docs/screenshots/onlinemenu.png) |
-| ![Quick Panel](docs/screenshots/quickpanel1.png) | ![Quick Panel](docs/screenshots/quickpanel2.png) |
+| ![Main menu](docs/images/mainmenu.png) | ![Story mode](docs/images/storymode.png) |
+| ![Options](docs/images/options.png) | ![Online menu](docs/images/onlinemenu.png) |
+| ![Quick Panel](docs/images/quickpanel1.png) | ![Quick Panel](docs/images/quickpanel2.png) |
 
 ### Editors
 
 | | |
 | --- | --- |
-| ![HUD Editor](docs/screenshots/hudeditor.png) | ![Dialogue Editor](docs/screenshots/dialogueeditor.png) |
+| ![HUD Editor](docs/images/hudeditor.png) | ![Dialogue Editor](docs/images/dialogueeditor.png) |
 | HUD Editor | Dialogue Editor |
-| ![Shader Editor](docs/screenshots/shadereditor.png) | ![Character Select Editor](docs/screenshots/charselecteditor.png) |
+| ![Shader Editor](docs/images/shadereditor.png) | ![Character Select Editor](docs/images/charselecteditor.png) |
 | Shader Editor | Character Select Editor |
-| ![Modchart Editor](docs/screenshots/modcharteditor.png) | |
+| ![Modchart Editor](docs/images/modcharteditor.png) | |
 | Modchart Editor | |
 
 ## Planned
